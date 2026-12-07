@@ -49,3 +49,16 @@ The original Flask prototype remains in `app.py`. To run it locally, install dep
 Workers AI usage may incur charges depending on the Cloudflare plan and current pricing. Review Cloudflare's Workers AI pricing before regular use.
 
 The deployed app is designed as a single-owner personal tool with one shared password. It is not yet a multi-user product with separate accounts or per-user memory isolation.
+
+
+## FroggyGPT: training an original model
+
+The `model/` folder contains FroggyAI's first from-scratch language-model
+experiment: a small byte-level Transformer implemented in PyTorch. It starts
+with random weights and does not use a pretrained Llama or GPT model.
+
+See [model/README.md](model/README.md) for setup, dataset preparation, training,
+and text generation instructions. This is a small educational prototype, not
+yet the model serving the live website. The current website continues to use
+the configured Cloudflare Workers AI model until a separate inference host is
+connected.
