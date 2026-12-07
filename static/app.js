@@ -4,6 +4,11 @@ const sendButton = document.querySelector("#send-button");
 const messagesElement = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const statusElement = document.querySelector("#status");
+const memoryForm = document.querySelector("#memory-form");
+const memoryInput = document.querySelector("#memory-input");
+const memoryList = document.querySelector("#memory-list");
+const memoryStatus = document.querySelector("#memory-status");
+const memoryCount = document.querySelector("#memory-count");
 const conversation = [];
 
 function addMessage(role, content, extraClass = "") {
@@ -14,6 +19,75 @@ function addMessage(role, content, extraClass = "") {
   bubble.scrollIntoView({ behavior: "smooth", block: "nearest" });
   return bubble;
 }
+
+async function loadMemories() {
+  try {
+    const response = await fetch("/api/memories");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load memories.");
+    memoryList.replaceChildren();
+    memoryCount.textContent = `${data.memories.length} saved`;
+    if (data.memories.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "memory-empty";
+      empty.textContent = "No memories saved yet.";
+      memoryList.appendChild(empty);
+      return;
+    }
+    data.memories.forEach((memory) => {
+      const item = document.createElement("li");
+      item.className = "memory-item";
+      const content = document.createElement("span");
+      content.textContent = memory.content;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "delete-memory-button";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", "Delete saved memory");
+      remove.addEventListener("click", () => deleteMemory(memory.id));
+      item.append(content, remove);
+      memoryList.appendChild(item);
+    });
+  } catch (error) {
+    memoryStatus.textContent = error.message;
+  }
+}
+
+async function deleteMemory(id) {
+  try {
+    const response = await fetch(`/api/memories/${id}`, { method: "DELETE" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not delete memory.");
+    memoryStatus.textContent = "Memory deleted.";
+    await loadMemories();
+  } catch (error) {
+    memoryStatus.textContent = error.message;
+  }
+}
+
+memoryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const content = memoryInput.value.trim();
+  if (!content) return;
+  const saveButton = memoryForm.querySelector("button");
+  saveButton.disabled = true;
+  try {
+    const response = await fetch("/api/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not save memory.");
+    memoryInput.value = "";
+    memoryStatus.textContent = "Memory saved. FroggyAI can use it in future chats.";
+    await loadMemories();
+  } catch (error) {
+    memoryStatus.textContent = error.message;
+  } finally {
+    saveButton.disabled = false;
+  }
+});
 
 async function sendMessage(text) {
   const trimmed = text.trim();
@@ -72,3 +146,5 @@ fetch("/api/status")
     if (!data.configured) statusElement.textContent = "Setup needed: add your AI API key and model to .env to start chatting.";
   })
   .catch(() => { statusElement.textContent = "Could not check AI configuration."; });
+
+loadMemories();
