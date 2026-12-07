@@ -26,6 +26,24 @@
       </div>
       <div class="messages" id="messages" aria-live="polite"></div>
     </section>
+
+    <section class="memory-panel" aria-labelledby="memory-title">
+      <div class="memory-heading">
+        <div>
+          <h2 id="memory-title">Memory store</h2>
+          <p>Notes you save here can be used in future chats.</p>
+        </div>
+        <span class="memory-count" id="memory-count">0 saved</span>
+      </div>
+      <form id="memory-form" class="memory-form">
+        <label class="sr-only" for="memory-input">Memory to save</label>
+        <input id="memory-input" maxlength="1000" placeholder="Example: I prefer Python for beginner projects." required>
+        <button type="submit" class="save-memory-button">Save memory</button>
+      </form>
+      <p class="memory-status" id="memory-status" aria-live="polite">Only save information you want FroggyAI to remember.</p>
+      <ul class="memory-list" id="memory-list"></ul>
+    </section>
+
     <form class="composer" id="chat-form">
       <label class="sr-only" for="message-input">Message FroggyAI</label>
       <textarea id="message-input" rows="1" maxlength="12000" placeholder="Message FroggyAI..." required></textarea>
