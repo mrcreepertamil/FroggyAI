@@ -6,11 +6,12 @@ FroggyAI is a web-based AI chat and coding assistant.
 
 The Cloudflare Worker deployment is intended to be available at:
 
-https://froggyai.pratheepraj263.workers.dev
+https://froggyai.pages.dev
 
 ## Cloudflare architecture
 
-- **Cloudflare Workers** serves the website and API.
+- **Cloudflare Pages** hosts the website frontend at https://froggyai.pages.dev.
+- **Cloudflare Workers** runs the AI and memory API behind the Pages Function proxy.
 - **Workers AI** runs the chat model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 - **D1** stores saved memories in the `memories` table.
 - **APP_PASSWORD** is a Worker secret that protects chat and memory endpoints.
