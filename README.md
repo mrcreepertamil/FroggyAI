@@ -1,51 +1,50 @@
 # FroggyAI 🐸
 
-FroggyAI is a web-based AI chat and coding assistant starter project.
+FroggyAI is a web-based AI chat and coding assistant.
+
+## Live website
+
+The Cloudflare Worker deployment is intended to be available at:
+
+https://froggyai.pratheepraj263.workers.dev
+
+## Cloudflare architecture
+
+- **Cloudflare Workers** serves the website and API.
+- **Workers AI** runs the chat model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+- **D1** stores saved memories in the `memories` table.
+- **APP_PASSWORD** is a Worker secret that protects chat and memory endpoints.
+
+The D1 database is named `froggyai-memory`. The database is created in the APAC region.
+
+## First-time setup
+
+The site remains locked until an owner sets the `APP_PASSWORD` Worker secret:
+
+1. Open Cloudflare Dashboard.
+2. Go to **Workers & Pages** and select **froggyai**.
+3. Open **Settings → Variables and Secrets**.
+4. Add a secret named `APP_PASSWORD` with a strong private password.
+5. Save and reload the website.
+
+Do not put the password in GitHub or share it publicly.
 
 ## Features
-- Chat interface for general questions and programming help
-- SQLite memory store for notes you explicitly save
-- Saved memories are included as context in future AI requests
-- View and delete saved memories
-- Server-side AI API calls; the API key is never sent to the browser
 
-## Memory store
+- General chat and programming help
+- Saved memories stored persistently in D1
+- Memories are included in future AI prompts
+- Add, view, and delete memories
+- Password-protected chat and memory APIs
 
-The database is created automatically when the app starts:
+Only notes explicitly saved in the Memory Store are persisted. Chat transcripts are not automatically saved.
 
-`instance/froggyai.db`
+## Local Python prototype
 
-It contains a `memories` table. Use the **Memory store** panel in the app to add notes and remove them later. FroggyAI does not silently save every conversation; only notes you deliberately submit in that panel are saved.
+The original Flask prototype remains in `app.py`. To run it locally, install dependencies from `requirements.txt`, copy `.env.example` to `.env`, configure a compatible AI provider, and run `python app.py`.
 
-## Setup
+## Costs and privacy
 
-1. Install Python 3.10 or newer.
-2. Create and activate a virtual environment.
-3. Install dependencies:
+Workers AI usage may incur charges depending on the Cloudflare plan and current pricing. Review Cloudflare's Workers AI pricing before regular use.
 
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Copy `.env.example` to `.env` and enter your AI provider's API key and model.
-5. Start the app:
-
-   ```bash
-   python app.py
-   ```
-
-6. Open http://127.0.0.1:5000
-
-## Configuration
-
-- `AI_API_KEY`: secret API key from your chosen provider
-- `AI_BASE_URL`: OpenAI-compatible API base URL (defaults to `https://api.openai.com/v1`)
-- `AI_MODEL`: model name supported by your provider
-
-Keep `.env` private. It is ignored by Git and must never be committed.
-
-## Privacy and deployment
-
-This starter is designed for local, single-user development. It does not yet include accounts, authentication, or per-user memory separation. Do not expose it publicly or use it for multiple people until authentication and access controls are added. Store only information you are comfortable keeping in the local database.
-
-This project uses an external AI API; it does not train a model from scratch. Provider access and pricing depend on the provider you choose.
+The deployed app is designed as a single-owner personal tool with one shared password. It is not yet a multi-user product with separate accounts or per-user memory isolation.
