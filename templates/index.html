@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151f">
+  <title>FroggyAI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">🐸</span><span>Froggy<span class="brand-accent">AI</span></span></a>
+      <span class="mode-label">CHAT + CODE</span>
+    </header>
+    <section class="chat-panel" aria-label="FroggyAI conversation">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🐸</div>
+        <h1>Hey! I'm FroggyAI.</h1>
+        <p>Ask me anything, or let's build something with code.</p>
+        <div class="suggestions">
+          <button class="suggestion" data-prompt="Explain Python variables with examples.">Explain Python variables</button>
+          <button class="suggestion" data-prompt="Help me debug a JavaScript error.">Debug some JavaScript</button>
+          <button class="suggestion" data-prompt="Suggest a small coding project.">Suggest a coding project</button>
+        </div>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+    </section>
+    <form class="composer" id="chat-form">
+      <label class="sr-only" for="message-input">Message FroggyAI</label>
+      <textarea id="message-input" rows="1" maxlength="12000" placeholder="Message FroggyAI..." required></textarea>
+      <button class="send-button" id="send-button" type="submit" aria-label="Send message">↑</button>
+    </form>
+    <p class="disclaimer" id="status">FroggyAI can make mistakes. Check important information.</p>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
