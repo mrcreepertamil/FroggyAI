@@ -1,7 +1,8 @@
 """FCT: Froggy Conversation Transformer.
 
-A decoder-only, byte-level language model initialized from random weights.
-It does not load GPT, Llama, or any other pretrained model.
+An original encoder-decoder Transformer language model initialized from
+random weights. It does not load, call, or depend on GPT, Llama, BERT,
+or any other pretrained AI model.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from torch.nn import functional as F
 
 
 class FCT(nn.Module):
-    """Froggy Conversation Transformer (FCT)."""
+    """Standalone encoder-decoder Transformer trained from random initialization."""
 
     def __init__(
         self,
@@ -33,7 +34,7 @@ class FCT(nn.Module):
         self.position_embedding = nn.Embedding(block_size, n_embd)
         self.dropout = nn.Dropout(dropout)
 
-        layer = nn.TransformerEncoderLayer(
+        encoder_layer = nn.TransformerEncoderLayer(
             d_model=n_embd,
             nhead=n_head,
             dim_feedforward=4 * n_embd,
@@ -42,8 +43,19 @@ class FCT(nn.Module):
             batch_first=True,
             norm_first=True,
         )
-        self.transformer = nn.TransformerEncoder(layer, num_layers=n_layer)
-        self.final_norm = nn.LayerNorm(n_embd)
+        decoder_layer = nn.TransformerDecoderLayer(
+            d_model=n_embd,
+            nhead=n_head,
+            dim_feedforward=4 * n_embd,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
+        self.encoder = nn.TransformerEncoder(encoder_layer, num_layers=n_layer)
+        self.decoder = nn.TransformerDecoder(decoder_layer, num_layers=n_layer)
+        self.encoder_norm = nn.LayerNorm(n_embd)
+        self.decoder_norm = nn.LayerNorm(n_embd)
         self.language_head = nn.Linear(n_embd, vocab_size, bias=False)
         self.language_head.weight = self.token_embedding.weight
         self.apply(self._init_weights)
@@ -60,6 +72,12 @@ class FCT(nn.Module):
     def forward(
         self, token_ids: torch.Tensor, targets: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        """Encode the available prefix, then decode it autoregressively.
+
+        A causal mask is applied to both stacks and cross-attention, so a
+        position cannot inspect future bytes. This keeps next-byte training
+        compatible with the existing text and prompt/response trainers.
+        """
         _, sequence_length = token_ids.shape
         if sequence_length > self.block_size:
             raise ValueError(
@@ -67,10 +85,9 @@ class FCT(nn.Module):
             )
 
         positions = torch.arange(sequence_length, device=token_ids.device)
-        x = self.token_embedding(token_ids) + self.position_embedding(positions)
-        x = self.dropout(x)
+        embedded = self.token_embedding(token_ids) + self.position_embedding(positions)
+        embedded = self.dropout(embedded)
 
-        # A True mask entry blocks attention to future positions.
         causal_mask = torch.triu(
             torch.ones(
                 sequence_length,
@@ -80,14 +97,23 @@ class FCT(nn.Module):
             ),
             diagonal=1,
         )
-        x = self.transformer(x, mask=causal_mask)
-        logits = self.language_head(self.final_norm(x))
+
+        memory = self.encoder(embedded, mask=causal_mask)
+        memory = self.encoder_norm(memory)
+        decoded = self.decoder(
+            tgt=embedded,
+            memory=memory,
+            tgt_mask=causal_mask,
+            memory_mask=causal_mask,
+        )
+        logits = self.language_head(self.decoder_norm(decoded))
 
         loss = None
         if targets is not None:
             loss = F.cross_entropy(
                 logits.reshape(-1, logits.size(-1)),
                 targets.reshape(-1),
+                ignore_index=-100,
             )
         return logits, loss
 
@@ -123,5 +149,5 @@ class FCT(nn.Module):
         return token_ids
 
 
-# Backward-compatible name for any earlier local experiments.
+# Backward-compatible import name for older local scripts.
 FroggyGPT = FCT
