@@ -76,9 +76,10 @@ def load_examples(path: Path, block_size: int) -> list[tuple[torch.Tensor, torch
 
         prompt_bytes = prompt.encode("utf-8")
         response_bytes = response.encode("utf-8")
-        if len(response_bytes) > block_size:
-            response_bytes = response_bytes[:block_size]
-        prompt_bytes = prompt_bytes[-(block_size - len(response_bytes)):]
+        if len(response_bytes) >= block_size:
+            response_bytes = response_bytes[: block_size - 1]
+        prompt_capacity = block_size - len(response_bytes)
+        prompt_bytes = prompt_bytes[-prompt_capacity:]
         if not prompt_bytes:
             prompt_bytes = b" "
 
