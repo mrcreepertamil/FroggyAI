@@ -106,15 +106,32 @@ def generate(
             detail="FCT checkpoint is not available. Train FCT and set FCT_CHECKPOINT.",
         )
 
-    turns = []
-    for message in request.messages:
-        if message.role == "system":
-            continue
-        speaker = "User" if message.role == "user" else "FCT"
-        turns.append(f"{speaker}: {message.content.strip()}")
-    prompt = "\n".join(turns[-8:]) + "\nFCT:"
-    prompt_bytes = prompt.encode("utf-8")
-    prompt_bytes = prompt_bytes[-max(1, MODEL.block_size - 1):]
+    # The checkpoint has a very short byte-level context window. Keep a
+    # bounded system instruction and prioritize the latest user turn rather
+    # than silently discarding system messages or blindly slicing the prompt.
+    context_budget = max(1, MODEL.block_size - 1)
+    system_text = "\n".join(
+        message.content.strip()
+        for message in request.messages
+        if message.role == "system" and message.content.strip()
+    )
+    latest_user = next(
+        (message.content.strip() for message in reversed(request.messages)
+         if message.role == "user"),
+        "",
+    )
+    if not latest_user:
+        raise HTTPException(status_code=400, detail="At least one user message is required.")
+
+    system_budget = min(48, max(0, context_budget // 3))
+    system_bytes = system_text.encode("utf-8")[-system_budget:] if system_budget else b""
+    suffix = b"\nFCT:"
+    prefix = (b"System: " + system_bytes + b"\n") if system_bytes else b""
+    available_for_user = max(1, context_budget - len(prefix) - len(suffix))
+    user_bytes = latest_user.encode("utf-8")[-available_for_user:]
+    prompt_bytes = prefix + b"User: " + user_bytes + suffix
+    if len(prompt_bytes) > context_budget:
+        prompt_bytes = prompt_bytes[-context_budget:]
     input_ids = torch.tensor([list(prompt_bytes)], dtype=torch.long, device=DEVICE)
 
     try:
