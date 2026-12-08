@@ -1,4 +1,4 @@
-"Small HTTP inference service for a locally trained FCT checkpoint.
+"""Small HTTP inference service for a locally trained FCT checkpoint.
 
 Run from the repository root with:
     PYTHONPATH=model FCT_CHECKPOINT=model/checkpoints/fct-chat.pt uvicorn serve:app --host 0.0.0.0 --port 8000
