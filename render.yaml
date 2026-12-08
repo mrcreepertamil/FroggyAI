@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: froggyai-fct
+    runtime: python
+    plan: free
+    buildCommand: pip install -r model/requirements.txt
+    startCommand: PYTHONPATH=model uvicorn serve:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: FCT_CHECKPOINT
+        value: model/checkpoints/fct-chat.pt
+      - key: FCT_DEVICE
+        value: cpu
+      - key: FCT_API_TOKEN
+        sync: false
