@@ -68,7 +68,29 @@ For a small CPU smoke-test run:
 python model/train.py --data model/data/train.txt --steps 100 --batch-size 4 --block-size 64 --n-embd 64 --n-head 4 --n-layer 2 --device cpu
 ```
 
-## 4. Generate text
+## 4. Teach FCT to answer conversations
+
+Create `model/data/conversations.jsonl` with one JSON object per line. Each object has a `prompt` and a target `response`:
+
+```json
+{"prompt":"User: Hi!\\nFCT:","response":"Hello! How can I help?"}
+{"prompt":"User: What is a Transformer?\\nFCT:","response":"A Transformer is a neural network architecture that uses attention to process sequences."}
+```
+
+Train from random initialization on those examples:
+
+```bash
+python model/train_chat.py --data model/data/conversations.jsonl --steps 2000
+```
+
+The trainer masks prompt tokens from the loss and learns to predict response
+bytes given the prompt. It prints training and validation loss and saves the
+best conversational checkpoint as `model/checkpoints/fct-chat.pt`. Add varied,
+accurate examples you have permission to use. Do not include passwords,
+private chats, or personal records. A tiny dataset can lead to memorization,
+so this is a first learning experiment rather than proof of a capable chatbot.
+
+## 5. Generate text
 
 ```bash
 python model/generate.py --prompt "User: Hello\nFCT: "
