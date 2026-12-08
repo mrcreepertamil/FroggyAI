@@ -113,15 +113,20 @@ those responses.
 This small configuration is a starting point for experimentation, not a
 claim of production readiness or broad language ability.
 
-## Cloud and website status
+## Cloud and website integration
 
-FCT training and local generation run as ordinary Python programs outside
-Cloudflare Workers. The existing FroggyAI website currently has its own
-backend model configuration; this FCT checkpoint is **not yet trained,
-hosted, or connected to the live chat website**. Website integration will
-require a separate service capable of running the trained PyTorch model.
-The existing website, login, D1 memory, and file-analysis features should
-remain intact while FCT is developed.
+FroggyAI's Worker chat route has been changed to call the FCT inference API
+instead of Llama or Workers AI. The integration service is in [SERVE.md](SERVE.md).
+
+This is integration code, not a completed live cutover: FCT still needs a
+trained checkpoint, the inference service must be hosted at a reachable HTTPS
+address, and the Worker needs `FCT_API_URL` plus `FCT_API_TOKEN`. Until those
+steps are complete, chat will report that FCT is not connected rather than
+silently using another model.
+
+The website, login, and D1 memory remain. File analysis is temporarily
+disabled because the prototype's 128-byte context window is too short to
+analyze uploaded files reliably.
 
 ## Roadmap
 
