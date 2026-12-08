@@ -127,9 +127,10 @@ def generate(
     system_bytes = system_text.encode("utf-8")[-system_budget:] if system_budget else b""
     suffix = b"\nFCT:"
     prefix = (b"System: " + system_bytes + b"\n") if system_bytes else b""
-    available_for_user = max(1, context_budget - len(prefix) - len(suffix))
+    user_label = b"User: "
+    available_for_user = max(1, context_budget - len(prefix) - len(user_label) - len(suffix))
     user_bytes = latest_user.encode("utf-8")[-available_for_user:]
-    prompt_bytes = prefix + b"User: " + user_bytes + suffix
+    prompt_bytes = prefix + user_label + user_bytes + suffix
     if len(prompt_bytes) > context_budget:
         prompt_bytes = prompt_bytes[-context_budget:]
     input_ids = torch.tensor([list(prompt_bytes)], dtype=torch.long, device=DEVICE)
