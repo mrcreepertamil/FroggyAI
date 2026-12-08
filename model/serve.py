@@ -1,10 +1,12 @@
-"""Small HTTP inference service for a locally trained FCT checkpoint.
+"Small HTTP inference service for a locally trained FCT checkpoint.
 
 Run from the repository root with:
     PYTHONPATH=model FCT_CHECKPOINT=model/checkpoints/fct-chat.pt uvicorn serve:app --host 0.0.0.0 --port 8000
 """
 from __future__ import annotations
 
+import base64
+import io
 import os
 import threading
 from pathlib import Path
@@ -55,13 +57,22 @@ def choose_device() -> torch.device:
     return device
 
 
+def load_checkpoint(path: Path, device: torch.device) -> dict:
+    """Load a binary checkpoint or a Base64-encoded checkpoint secret file."""
+    if path.suffix == ".b64":
+        encoded = path.read_text(encoding="ascii").strip()
+        checkpoint_bytes = base64.b64decode(encoded, validate=True)
+        return torch.load(io.BytesIO(checkpoint_bytes), map_location=device, weights_only=True)
+    return torch.load(path, map_location=device, weights_only=True)
+
+
 @app.on_event("startup")
 def load_model() -> None:
     global MODEL, MODEL_VERSION, DEVICE
     if not CHECKPOINT.is_file():
         return
     DEVICE = choose_device()
-    checkpoint = torch.load(CHECKPOINT, map_location=DEVICE, weights_only=True)
+    checkpoint = load_checkpoint(CHECKPOINT, DEVICE)
     MODEL = FCT(**checkpoint["model_config"]).to(DEVICE)
     MODEL.load_state_dict(checkpoint["model_state"])
     MODEL_VERSION = checkpoint.get("model_version", "0.x-legacy-checkpoint")
