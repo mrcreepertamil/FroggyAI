@@ -1,6 +1,6 @@
 # FCT inference service
 
-This service runs the locally trained **FCT (Froggy Conversation Transformer)** checkpoint.
+This service runs the locally trained **FCT 1.0 (Froggy Conversation Transformer)** checkpoint. The API reports both the inference software release and the checkpoint's training version.
 It does not call Llama, Workers AI, or a third-party model API.
 
 ## Requirements
@@ -21,7 +21,7 @@ pip install -r model/serve-requirements.txt
 PYTHONPATH=model FCT_CHECKPOINT=model/checkpoints/fct-chat.pt FCT_API_TOKEN=replace-with-a-long-random-secret uvicorn serve:app --app-dir model --host 0.0.0.0 --port 8000
 ```
 
-Check `http://localhost:8000/health`. The `/generate` endpoint requires
+Check `http://localhost:8000/health` for `release_version`, `model_version`, and checkpoint status. New checkpoints created by FCT 1.0 training scripts record version `1.0.0`; older checkpoints are marked as legacy. The `/generate` endpoint requires
 `Authorization: Bearer <FCT_API_TOKEN>`.
 
 ## Docker
@@ -49,7 +49,7 @@ and these Worker settings, chat returns a clear configuration error.
 
 ## Current limitations
 
-The starter FCT has a short context window (128 bytes by default) and is not a capable
+FCT 1.0 is the first versioned model-engine release, not a claim of production-grade language ability. The starter model has a short context window (128 bytes by default) and is not a capable
 general-purpose assistant yet. Training data and a checkpoint are still required. Search
 can be attempted through the existing optional Brave integration, but FCT must learn the
 `SEARCH: query` convention for that workflow to work reliably.
