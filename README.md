@@ -11,8 +11,8 @@ https://froggyai.pages.dev
 ## Cloudflare architecture
 
 - **Cloudflare Pages** hosts the website frontend at https://froggyai.pages.dev.
-- **Cloudflare Workers** runs the AI and memory API behind the Pages Function proxy.
-- **Workers AI** currently runs the configured chat model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+- **Cloudflare Workers** runs the chat and memory API behind the Pages Function proxy.
+- **FCT** is the intended chat model. The Worker calls the separately hosted FCT inference service through `FCT_API_URL` and `FCT_API_TOKEN`; it no longer falls back to Llama or Workers AI.
 - **D1** stores saved memories in the `memories` table.
 - **APP_PASSWORD** is a Worker secret that protects chat and memory endpoints.
 
@@ -37,7 +37,7 @@ Do not put the password in GitHub or share it publicly.
 - Memories are included in future AI prompts
 - Add, view, and delete memories
 - Password-protected chat and memory APIs
-- File upload and text-based file analysis in the chat interface
+- File upload UI (file analysis is temporarily disabled until FCT supports a sufficiently long context window)
 
 Only notes explicitly saved in the Memory Store are persisted. Chat transcripts are not automatically saved.
 
@@ -59,9 +59,9 @@ with random weights and trained from scratch. It does not use pretrained
 Llama or GPT weights.
 
 See [model/README.md](model/README.md) for setup, dataset preparation,
-training, and text-generation instructions. FCT is an experimental local
-model, not yet trained or serving the live website. The website's current
-chat backend remains separate until FCT is trained, hosted, and integrated.
+training, and text-generation instructions. FCT is an experimental model and still needs training plus a reachable inference host.
+The Worker-side integration is now committed, but it will not answer chats until a
+checkpoint is trained, the service is hosted, and the two FCT Worker settings are configured.
 
 ## FroggyImage: training an original image model
 
