@@ -1,97 +1,45 @@
-# FCT training plan: scratch vs checkpoint fine-tuning
+# FCT 2.0 training plan
 
-This guide compares two honest training paths for FroggyAI's own FCT model. Both runs must use the same conversation file, the same held-out split, and the same model configuration. Do not deploy either checkpoint until it passes the evaluation checklist.
+FCT 2.0 uses a decoder-only causal Transformer with a 512-byte context. It is trained from random initialization and uses the existing UTF-8 byte tokenizer. The old FCT 1.0 encoder-decoder remains available only for loading and continuing legacy checkpoints.
 
-## What the two experiments mean
+## Prepare data
 
-- **Scratch baseline:** initialize FCT with random weights, then train on the conversation dataset.
-- **Checkpoint fine-tuning:** initialize FCT from an existing compatible FCT checkpoint, then train on the exact same dataset. The trainer creates a fresh optimizer; this is weight fine-tuning, not restoration of the previous optimizer state.
+Create `model/data/conversations.jsonl`, one JSON object per line with non-empty `prompt` and `response` strings. Include varied, reviewed examples: explanations, follow-ups, clarifying questions, safe coding help, summaries, and appropriate "I don't know" responses. Remove duplicates and keep related examples in the same train/validation split where practical.
 
-The current trainer supports `--init-checkpoint`. It reads the saved model configuration and refuses incompatible architecture overrides. The current tokenizer remains UTF-8 byte-level (256 IDs), so this experiment does not change tokenizer or tensor shapes.
+Use original writing or datasets whose licenses permit this use. Never include credentials, private conversations, personal records, or sensitive information. A few dozen examples only smoke-test the pipeline. Start with at least 1,000 varied, reviewed examples and grow the dataset based on held-out evaluations.
 
-## Before training
-
-1. Use a local computer or a trusted hosted notebook with enough RAM/storage. Do not train on the free Render inference service; it has very limited CPU and memory and should serve requests, not run training.
-2. Install dependencies from the repository root:
-   ```bash
-   python -m venv .venv
-   # Activate .venv, then:
-   pip install -r model/requirements.txt
-   ```
-3. Create `model/data/conversations.jsonl`. Each line must be one JSON object with non-empty `prompt` and `response` strings. Use original writing or datasets whose licenses explicitly permit this use. Do not put private chats, credentials, personal records, or sensitive information in the dataset.
-4. Build a varied dataset: greetings, follow-up questions, explanations, clarification requests, safe coding examples, summaries, and cases where the correct answer is "I don't know." Avoid hundreds of near-identical greeting examples.
-5. Remove duplicate and near-duplicate examples. Keep related paraphrases and examples from the same source in the same split where practical, so validation is not just a copy of training material.
-
-A few dozen examples are only enough to verify that the pipeline runs. They are not enough to teach a general chat model. Aim for at least 1,000 varied, reviewed examples for an initial experiment, then expand substantially based on evaluation. Quality and coverage matter more than raw count.
-
-## Experiment 1: inspect the old checkpoint
-
-If you have the existing checkpoint file locally:
+## Install and run a smoke test
 
 ```bash
-python -c "import torch; c=torch.load('PATH_TO_OLD_CHECKPOINT', map_location='cpu', weights_only=True); print(c.get('model_config')); print(c.get('tokenizer', 'legacy/unspecified'))"
+python -m venv .venv
+pip install -r model/requirements.txt
+PYTHONPATH=model python -m unittest discover -s model/tests -v
+python model/train_chat.py --data model/data/conversations.jsonl --steps 5 --batch-size 2 --block-size 64 --n-embd 32 --n-head 2 --n-layer 1 --eval-interval 1 --out model/experiments/smoke
 ```
 
-Keep a backup. Never overwrite the only copy of the old checkpoint.
+This checks that the training pipeline runs; it does not measure intelligence. For a real initial experiment, use the default 512-byte context and 128-wide, 4-layer model, with more data and training steps.
 
-If you do not have the checkpoint file locally, run the scratch experiment first. The checkpoint used by the hosted service is stored separately and is not automatically available in this repository.
+## Hardware
 
-## Experiment 2: train the scratch baseline
+- Try the small smoke test on CPU first.
+- If full training is too slow or runs out of memory, use a GPU notebook such as Google Colab.
+- Do not train on the Render free inference service. Train elsewhere and deploy only the selected checkpoint.
+- Record dataset version, device, model configuration, seed, steps, and validation loss.
 
-For a fair comparison, use the exact architecture printed in Experiment 1. Replace the dimension placeholders below with its saved values. If there is no old checkpoint, use the trainer defaults (block size 128, embedding 128, 4 heads, 4 layers).
+## Evaluate
+
+Keep a fixed test set outside the training data. Compare validation loss and inspect generated answers for relevance, correctness, coherence, variety, instruction following, and appropriate uncertainty. Lower byte-level loss alone does not prove helpfulness.
+
+## Fine-tuning and compatibility
+
+To continue an existing compatible FCT checkpoint:
 
 ```bash
-python model/train_chat.py \
-  --data model/data/conversations.jsonl \
-  --out model/experiments/scratch \
-  --steps 3000 \
-  --batch-size 8 \
-  --learning-rate 0.0002 \
-  --seed 1337 \
-  --device auto
+python model/train_chat.py --data model/data/conversations.jsonl --init-checkpoint PATH_TO_CHECKPOINT --out model/experiments/continued --steps 1000 --batch-size 8 --device auto
 ```
 
-For a non-default old architecture, add matching `--block-size`, `--n-embd`, `--n-head`, and `--n-layer` arguments.
+The trainer preserves the checkpoint's architecture. An FCT 1.0 checkpoint continues using the legacy encoder-decoder; it cannot be converted into FCT 2.0 weights. A new v2 run starts from random weights.
 
-## Experiment 3: fine-tune the existing checkpoint
+## Next milestone: subword tokenizer
 
-Use the same data file and seed. The trainer automatically reads the checkpoint architecture.
-
-```bash
-python model/train_chat.py \
-  --data model/data/conversations.jsonl \
-  --init-checkpoint PATH_TO_OLD_CHECKPOINT \
-  --out model/experiments/finetuned \
-  --steps 1000 \
-  --batch-size 8 \
-  --learning-rate 0.00005 \
-  --seed 1337 \
-  --device auto
-```
-
-The lower learning rate is a cautious starting point for fine-tuning. If validation loss rises or outputs become more repetitive, stop rather than increasing training blindly.
-
-## Compare results
-
-Both output folders contain `fct-chat.pt` and `fct-chat-info.json`. Compare:
-
-1. Validation loss on the same held-out examples.
-2. Responses to a fixed test set that was not included in training.
-3. Whether replies are relevant, grammatical, varied, and appropriately cautious.
-4. Whether the model follows the prompt instead of repeating it or producing unrelated text.
-5. Whether it can answer paraphrased questions, not just memorize exact training wording.
-
-Lower validation loss is useful, but it does not prove good conversation quality. Byte-level loss is not a direct measure of helpfulness. Keep a small fixed test set outside the training JSONL and evaluate it manually after every experiment.
-
-## Hardware guidance when you are unsure
-
-- First run a tiny smoke test on CPU: 5–10 steps, small batch, and a small model configuration. This checks the pipeline, not quality.
-- If CPU training is too slow, use a GPU notebook such as Google Colab. Keep a copy of the dataset and checkpoint in storage you control.
-- Do not put training workloads on the Render free inference instance. Train elsewhere, then upload only the selected checkpoint through a secure deployment process.
-- Record the device, configuration, dataset version, seed, steps, and validation loss for every run.
-
-## Important limitations and next stage
-
-This first comparison deliberately keeps the architecture and byte tokenizer fixed. The current 128-byte context is very short, and byte tokens use context inefficiently. After we have a reliable dataset and evaluation set, a separate FCT architecture experiment can compare a subword tokenizer and a longer context window. That requires training a new model from scratch; it cannot directly reuse the existing byte-token checkpoint.
-
-Do not label a checkpoint "better" based only on training loss. Do not replace the live checkpoint until the candidate passes tests and you have preserved a rollback copy.
+The byte tokenizer is deliberately unchanged in this release. A versioned BPE/subword tokenizer should be the next separate upgrade, including tokenizer training, saved vocabulary/merges, encode/decode tests, and checkpoint compatibility checks. Do not change token IDs under an existing checkpoint.
