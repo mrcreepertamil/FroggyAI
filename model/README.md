@@ -1,143 +1,82 @@
-# FCT 1.0 — Froggy Conversation Transformer 🐸
+# FCT 2.0 — Froggy Conversation Transformer
 
-**FCT 1.0.0** is the first versioned release of FroggyAI's original language-model engine. It is an independently implemented, byte-level encoder-decoder Transformer written in PyTorch. It starts with randomly initialized weights and learns only from the dataset used by its training scripts. It does not load pretrained GPT, LLaMA, BERT, or other model weights, and it does not call an external AI model API.
+**FCT 2.0.0** introduces a decoder-only causal Transformer architecture. It remains an original PyTorch model initialized from random weights; it does not load GPT, LLaMA, BERT, or other pretrained model weights and does not call an external AI model API.
 
-> **Release status:** The model engine, training scripts, inference API, and regression tests are versioned as 1.0.0. This does not mean a capable, generally useful 1.0 trained checkpoint is included. The existing small experimental checkpoint predates the versioned release and is labelled as a legacy checkpoint by the inference service.
+> **Important:** FCT 2.0 is an architecture and training-pipeline upgrade, not a claim that the model is already a capable general-purpose assistant. It needs a much larger, carefully reviewed dataset and substantial training/evaluation before its responses become reliable.
 
-## Release identity
+## What changed in 2.0
 
-| Field | Value |
-|---|---|
-| Name | FCT |
-| Full name | Froggy Conversation Transformer |
-| Release | 1.0.0 |
-| Architecture | Causal encoder-decoder Transformer |
-| Tokenizer | UTF-8 byte-level, 256 token IDs |
+- Replaced the encoder-decoder stack with a standard decoder-only causal Transformer.
+- Increased the default context window from 128 to **512 UTF-8 bytes**.
+- Kept the existing 256-ID UTF-8 byte tokenizer so the data pipeline remains usable.
+- Retained FCT 1.0 model loading through a legacy compatibility class. Old weights are not silently converted into v2 weights.
+- Updated scratch and conversational training defaults to FCT 2.0.
+- Preserved response-only supervised loss for prompt/response training.
+
+## Architecture
+
+| Setting | FCT 2.0 default |
+|---|---:|
+| Architecture | Decoder-only causal Transformer |
+| Vocabulary | 256 UTF-8 byte IDs |
+| Context | 512 bytes |
+| Embedding width | 128 |
+| Transformer layers | 4 |
+| Attention heads | 4 |
+| Feed-forward width | 512 |
+| Dropout | 0.1 |
 | Initialization | Random weights |
 | Framework | PyTorch |
-| Training objective | Next-byte prediction |
-| External pretrained model | None |
 
-## What is included
+The tokenizer is still byte-level: a visible character may use multiple tokens. The next tokenizer milestone should be a versioned subword tokenizer (for example, BPE) with its vocabulary stored alongside each checkpoint. That change is intentionally separate because tokenizer changes make old checkpoints incompatible.
 
-- A standalone Transformer encoder and decoder, with causal self-attention and causal cross-attention.
-- Shared byte-token and position embeddings.
-- A next-byte prediction head with tied token-embedding weights.
-- Scratch-training scripts for raw text and prompt/response examples.
-- Best-validation-loss checkpoint saving and JSON metadata.
-- A token-authenticated FastAPI inference service.
-- Model regression tests for tensor shapes, finite loss, gradients, generation, checkpoint loading, and causal masking.
-- Release/version reporting through the inference service health endpoint.
+## Install and test
 
-## Requirements
-
-- Python 3.10 or newer.
-- PyTorch 2.2 or newer.
-- CPU supported; compatible GPU acceleration is optional.
-- Training text you wrote or are licensed to use.
-
-## Install
-
-From the repository root:
+Python 3.10+, PyTorch 2.2+:
 
 ```bash
 python -m venv .venv
-```
-
-Activate the environment, then:
-
-```bash
 pip install -r model/requirements.txt
-```
-
-## Run the regression tests
-
-From the repository root:
-
-```bash
 PYTHONPATH=model python -m unittest discover -s model/tests -v
 ```
 
-These tests validate core software behaviour. Passing them does not measure conversational intelligence or factual accuracy.
+Passing tests checks software behaviour, not answer quality.
 
-## Compare training approaches
+## Train from scratch
 
-See [TRAINING_PLAN.md](TRAINING_PLAN.md) for a step-by-step comparison of training FCT from scratch versus fine-tuning an existing compatible checkpoint. The conversational trainer accepts `--init-checkpoint PATH`; without that option it starts from random weights. Both experiments should use the same reviewed dataset and held-out examples. Keep the old checkpoint as a backup and do not train on the Render inference service.
-
-## Prepare training data
-
-### Raw text
-
-Create `model/data/train.txt` with original or appropriately licensed text. See [data/README.md](data/README.md). Avoid passwords, private conversations, personal records, or other sensitive information.
-
-Train:
-
-```bash
-python model/train.py --data model/data/train.txt --steps 3000
-```
-
-The best checkpoint is saved to `model/checkpoints/fct.pt`.
-
-### Prompt/response examples
-
-Create `model/data/conversations.jsonl`, one JSON object per line:
+Prepare reviewed, varied prompt/response examples in `model/data/conversations.jsonl`:
 
 ```json
 {"prompt":"User: Hi!\\nFCT:","response":"Hello! How can I help?"}
 {"prompt":"User: What is a Transformer?\\nFCT:","response":"A Transformer is a neural network architecture that uses attention to process sequences."}
 ```
 
-Train from random initialization:
+Then run:
 
 ```bash
-python model/train_chat.py --data model/data/conversations.jsonl --steps 2000
+python model/train_chat.py --data model/data/conversations.jsonl --steps 2000 --batch-size 8 --device auto
 ```
 
-The best checkpoint is saved to `model/checkpoints/fct-chat.pt`. Training examples must be accurate, varied, and permitted for this use. A very small dataset can cause memorization and poor generalization.
-
-## Generate text
+The best validation checkpoint is saved to `model/checkpoints/fct-chat.pt`. The raw-text trainer is also available:
 
 ```bash
-python model/generate.py --checkpoint model/checkpoints/fct-chat.pt --prompt "User: Hello!\\nFCT: "
+python model/train.py --data model/data/train.txt --steps 3000 --device auto
 ```
 
-## Model configuration
+Use original or appropriately licensed data. Do not include private conversations, credentials, personal records, or sensitive information. A few dozen examples only test the pipeline; they do not teach general conversation. Begin with at least 1,000 varied, reviewed examples, then expand based on held-out evaluation.
 
-Default training configuration:
+## FCT 1.0 checkpoint compatibility
 
-- Vocabulary: 256 UTF-8 byte IDs.
-- Context length: 128 bytes.
-- Embedding width: 128.
-- Encoder layers: 4.
-- Decoder layers: 4.
-- Attention heads: 4.
-- Dropout: 0.1.
+The inference service and local generator automatically detect FCT 1.0 encoder-decoder checkpoints and load them with the legacy model class. They also load FCT 2.0 decoder-only checkpoints. FCT 1.0 weights cannot be directly fine-tuned into the different v2 architecture; use a fresh v2 training run for the new model. To continue training an old checkpoint, the trainer preserves its legacy architecture.
 
-These are modest experimental settings, not a claim of production-scale capability. The byte tokenizer can split a visible character into multiple tokens, so the context window is short in terms of readable text.
+## Training and deployment
 
-## Checkpoints and compatibility
+See [TRAINING_PLAN.md](TRAINING_PLAN.md) for dataset preparation, hardware guidance, and evaluation. Train locally or in a GPU notebook; do not train on the Render free inference service. Keep the current production checkpoint as a rollback copy. Only replace it after the candidate has passed tests and fixed held-out quality checks.
 
-Training scripts write `model_version`, `architecture`, `checkpoint_format`, tokenizer, model configuration, training step, and validation loss into new checkpoints and their JSON metadata. The 1.0 code changes do not alter the parameter tensor layout, so earlier experimental weights with the same architecture may still load. Checkpoints without version metadata are reported as legacy; they should not be represented as a trained FCT 1.0 release checkpoint.
+## Limitations
 
-Do not commit private datasets, API tokens, or private user conversations into the repository.
-
-## Inference service
-
-See [SERVE.md](SERVE.md) for local hosting and Cloudflare connection instructions. The service exposes:
-
-- `GET /health` — service status, release version, and loaded checkpoint version.
-- `POST /generate` — token-authenticated text generation.
-
-The Worker integration is separate from this model release. A deployed website does not automatically mean the FCT inference service is hosted or connected.
-
-## Known limitations
-
-- The model is small and its current training corpus is tiny.
+- The model is still small and has no pretrained language knowledge.
+- The tokenizer remains byte-level and the 512-byte context is still short compared with modern language models.
 - It may produce repetitive, nonsensical, or incorrect text.
-- The default context window is only 128 bytes.
-- It has no built-in factual knowledge database or automatic web access.
-- It does not automatically learn from live user chats.
-- A passing software test suite does not establish good language-model quality.
-- A meaningful assistant requires a substantially larger, carefully licensed dataset, more training compute, held-out evaluations, and iterative improvements.
-
-**FCT 1.0 is the first versioned foundation—not a claim that the model is already a ChatGPT-level assistant.**
+- It has no built-in factual database, web access, or automatic learning from live chats.
+- A larger architecture alone does not create intelligence; data quality, training compute, evaluation, and iteration are essential.
