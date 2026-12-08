@@ -6,12 +6,13 @@ from pathlib import Path
 
 import torch
 
-from froggy_model import FCT
+from froggy_model import FCT, FCT_VERSION
 from greetings import get_greeting, get_how_are_you_reply, is_greeting, is_how_are_you
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate text with FCT.")
+    parser = argparse.ArgumentParser(description="Generate text with FCT 1.0.")
+    parser.add_argument("--version", action="version", version=f"FCT {FCT_VERSION}")
     parser.add_argument("--checkpoint", default="model/checkpoints/fct.pt")
     parser.add_argument("--prompt", default="User: Hello\nFCT: ")
     parser.add_argument("--max-new-tokens", type=int, default=200)
