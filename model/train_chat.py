@@ -13,7 +13,7 @@ from pathlib import Path
 
 import torch
 
-from froggy_model import FCT
+from froggy_model import FCT, FCT_VERSION, FCT_ARCHITECTURE, FCT_TOKENIZER
 
 
 def parse_args():
@@ -177,10 +177,13 @@ def main():
                         "step": step,
                         "validation_loss": best_loss,
                         "model_name": "FCT",
+                    "model_version": FCT_VERSION,
+                    "architecture": FCT_ARCHITECTURE,
+                    "checkpoint_format": 1,
                         "model_full_name": "Froggy Conversation Transformer",
                         "training": "from-scratch-supervised-conversation",
                         "pretrained_weights": False,
-                        "tokenizer": "utf8-byte-v1",
+                        "tokenizer": FCT_TOKENIZER,
                     },
                     out / "fct-chat.pt",
                 )
@@ -188,6 +191,9 @@ def main():
                     json.dumps(
                         {
                             "name": "FCT",
+                            "version": FCT_VERSION,
+                            "architecture": FCT_ARCHITECTURE,
+                            "checkpoint_format": 1,
                             "full_name": "Froggy Conversation Transformer",
                             "training": "from-scratch-supervised-conversation",
                             "pretrained_weights": False,
