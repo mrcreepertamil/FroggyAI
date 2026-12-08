@@ -24,6 +24,8 @@ except ImportError:
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
 DEVICE_NAME = os.getenv("FCT_DEVICE", "auto")
+CPU_THREADS = max(1, int(os.getenv("FCT_CPU_THREADS", "2")))
+CPU_QUANTIZATION = os.getenv("FCT_CPU_QUANTIZATION", "0").strip().lower() in {"1", "true", "yes"}
 MODEL: FCT | None = None
 MODEL_VERSION: str | None = None
 DEVICE: torch.device | None = None
@@ -39,7 +41,7 @@ class Message(BaseModel):
 
 class GenerateRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=16)
-    max_new_tokens: int = Field(default=120, ge=1, le=256)
+    max_new_tokens: int = Field(default=64, ge=1, le=256)
     temperature: float = Field(default=0.8, gt=0, le=2)
     top_k: int = Field(default=40, ge=0, le=256)
 
@@ -72,9 +74,16 @@ def load_model() -> None:
     if not CHECKPOINT.is_file():
         return
     DEVICE = choose_device()
+    if DEVICE.type == "cpu":
+        torch.set_num_threads(CPU_THREADS)
     checkpoint = load_checkpoint(CHECKPOINT, DEVICE)
     MODEL = model_from_checkpoint(checkpoint).to(DEVICE)
     MODEL.load_state_dict(checkpoint["model_state"])
+    if DEVICE.type == "cpu" and CPU_QUANTIZATION:
+        # Opt-in dynamic INT8 quantization; benchmark on the actual host first.
+        MODEL = torch.ao.quantization.quantize_dynamic(
+            MODEL, {torch.nn.Linear}, dtype=torch.qint8
+        )
     MODEL_VERSION = checkpoint.get("model_version", "0.x-legacy-checkpoint")
     MODEL.eval()
 
@@ -88,6 +97,9 @@ def health() -> dict:
         "release_version": FCT_VERSION,
         "checkpoint_loaded": MODEL is not None,
         "checkpoint_path": str(CHECKPOINT),
+        "device": str(DEVICE) if DEVICE is not None else None,
+        "cpu_threads": CPU_THREADS if DEVICE is not None and DEVICE.type == "cpu" else None,
+        "cpu_dynamic_quantization": bool(CPU_QUANTIZATION and DEVICE is not None and DEVICE.type == "cpu"),
     }
 
 
