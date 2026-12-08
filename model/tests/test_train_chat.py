@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from train_chat import load_examples, resolve_model_config
-from froggy_model import FCT_TOKENIZER
+from froggy_model import FCT_TOKENIZER, FCT_ARCHITECTURE, LEGACY_ARCHITECTURE
 
 
 def make_args(**overrides):
@@ -24,7 +24,7 @@ def make_args(**overrides):
 class FCTChatTrainingTests(unittest.TestCase):
     def test_scratch_config_uses_documented_defaults(self):
         config = resolve_model_config(make_args(), None)
-        self.assertEqual(config["block_size"], 128)
+        self.assertEqual(config["block_size"], 512)
         self.assertEqual(config["n_embd"], 128)
         self.assertEqual(config["n_head"], 4)
         self.assertEqual(config["n_layer"], 4)
@@ -40,7 +40,7 @@ class FCTChatTrainingTests(unittest.TestCase):
             "dropout": 0.05,
         }
         config = resolve_model_config(
-            make_args(), {"model_config": saved, "tokenizer": FCT_TOKENIZER}
+            make_args(), {"model_config": saved, "tokenizer": FCT_TOKENIZER, "architecture": LEGACY_ARCHITECTURE}
         )
         self.assertEqual(config, saved)
 
@@ -73,6 +73,17 @@ class FCTChatTrainingTests(unittest.TestCase):
                 make_args(),
                 {"model_config": saved, "tokenizer": "some-other-tokenizer"},
             )
+
+    def test_v2_checkpoint_architecture_is_accepted(self):
+        saved = {
+            "vocab_size": 256, "block_size": 512, "n_embd": 128,
+            "n_head": 4, "n_layer": 4, "dropout": 0.1,
+        }
+        config = resolve_model_config(
+            make_args(), {"model_config": saved, "tokenizer": FCT_TOKENIZER,
+                          "architecture": FCT_ARCHITECTURE}
+        )
+        self.assertEqual(config["block_size"], 512)
 
     def test_jsonl_examples_only_train_on_response_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
