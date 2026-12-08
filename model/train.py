@@ -145,7 +145,7 @@ def main() -> None:
                     "model_name": "FCT",
                     "model_version": FCT_VERSION,
                     "architecture": FCT_ARCHITECTURE,
-                    "checkpoint_format": 1,
+                    "checkpoint_format": 2,
                     "model_full_name": "Froggy Conversation Transformer",
                     "training": "from-scratch",
                     "tokenizer": FCT_TOKENIZER,
