@@ -1,0 +1,5 @@
+# Optional offline teacher dependencies. Not installed on Render.
+torch>=2.2.0
+transformers>=4.45.0
+accelerate>=0.34.0
+huggingface_hub>=0.25.0
