@@ -7,6 +7,7 @@ from pathlib import Path
 import torch
 
 from froggy_model import FroggyGPT
+from greetings import get_greeting, is_greeting
 
 
 def main() -> None:
@@ -18,6 +19,12 @@ def main() -> None:
     parser.add_argument("--top-k", type=int, default=40)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     args = parser.parse_args()
+
+    # Handle simple greetings directly so the starter model can greet users
+    # even before it has learned conversational patterns from training data.
+    if is_greeting(args.prompt):
+        print(get_greeting())
+        return
 
     if args.device == "auto":
         device = torch.device(
