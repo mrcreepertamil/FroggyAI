@@ -12,7 +12,7 @@ https://froggyai.pages.dev
 
 - **Cloudflare Pages** hosts the website frontend at https://froggyai.pages.dev.
 - **Cloudflare Workers** runs the AI and memory API behind the Pages Function proxy.
-- **Workers AI** runs the chat model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+- **Workers AI** currently runs the configured chat model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 - **D1** stores saved memories in the `memories` table.
 - **APP_PASSWORD** is a Worker secret that protects chat and memory endpoints.
 
@@ -37,6 +37,7 @@ Do not put the password in GitHub or share it publicly.
 - Memories are included in future AI prompts
 - Add, view, and delete memories
 - Password-protected chat and memory APIs
+- File upload and text-based file analysis in the chat interface
 
 Only notes explicitly saved in the Memory Store are persisted. Chat transcripts are not automatically saved.
 
@@ -50,29 +51,27 @@ Workers AI usage may incur charges depending on the Cloudflare plan and current 
 
 The deployed app is designed as a single-owner personal tool with one shared password. It is not yet a multi-user product with separate accounts or per-user memory isolation.
 
+## FCT: Froggy Conversation Transformer
 
-## FroggyGPT: training an original model
+The `model/` folder contains FCT, FroggyAI's original chatbot language-model
+experiment. It is a small decoder-only, byte-level Transformer initialized
+with random weights and trained from scratch. It does not use pretrained
+Llama or GPT weights.
 
-The `model/` folder contains FroggyAI's first from-scratch language-model
-experiment: a small byte-level Transformer implemented in PyTorch. It starts
-with random weights and does not use a pretrained Llama or GPT model.
-
-See [model/README.md](model/README.md) for setup, dataset preparation, training,
-and text generation instructions. This is a small educational prototype, not
-yet the model serving the live website. The current website continues to use
-the configured Cloudflare Workers AI model until a separate inference host is
-connected.
-
+See [model/README.md](model/README.md) for setup, dataset preparation,
+training, and text-generation instructions. FCT is an experimental local
+model, not yet trained or serving the live website. The website's current
+chat backend remains separate until FCT is trained, hosted, and integrated.
 
 ## FroggyImage: training an original image model
 
 The `image_model/` folder contains a small text-conditioned diffusion-model
-prototype with a compact U-Net, byte-level prompt encoding, and training and
-generation scripts. It starts from random weights and does not use a pretrained
-image model or image-generation API.
+prototype with a compact U-Net, byte-level prompt embedding, and training and
+generation scripts. It starts from random weights and does not use a
+pretrained image model or image-generation API.
 
 See [image_model/README.md](image_model/README.md) for dataset preparation,
-training, and generation instructions. This is an experimental 64x64 prototype,
-not a trained general-purpose image generator and not connected to the live
-website. Training requires suitable compute outside a standard Cloudflare
-Worker; deployment and website integration are future steps.
+training, and generation instructions. This is an experimental 64x64
+prototype, not a trained general-purpose image generator and not connected
+to the live website. Training requires suitable compute outside a standard
+Cloudflare Worker; deployment and website integration are future steps.
