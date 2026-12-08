@@ -1,27 +1,29 @@
-# FroggyGPT — original model experiment 🐸
+# FCT — Froggy Conversation Transformer 🐸
 
-FroggyGPT is FroggyAI's first language-model experiment. It is a small decoder-only
-Transformer initialized with random weights and trained from scratch. It does
-not load Llama, GPT, or any other pretrained model.
+**FCT** is the name of FroggyAI's original chatbot language model. It is a
+small decoder-only Transformer initialized with random weights and trained
+from scratch. It does not load GPT, Llama, or any other pretrained model.
 
-## What this is
+## What FCT contains
 
 - A causal Transformer language model implemented in PyTorch.
 - A byte-level tokenizer (UTF-8 bytes, IDs 0–255).
 - A training script that learns next-token prediction from a text file.
-- A text-generation script for a saved checkpoint.
+- A generation script that samples text from a saved FCT checkpoint.
+- Checkpoint metadata recording the model name, architecture, tokenizer, and
+  training status.
 
-This is an educational prototype, not a ChatGPT-scale model. It will initially
-produce weak, repetitive output. Model quality depends heavily on dataset size,
-quality, training time, and compute.
+The current implementation is an educational prototype, not a ChatGPT-scale
+assistant. Before meaningful training, its output will be weak and repetitive.
+Quality depends on the size and quality of the permitted training corpus,
+training time, architecture, and compute.
 
 ## Requirements
 
 - Python 3.10 or newer.
 - PyTorch 2.2 or newer.
-- A computer with CPU support. A compatible GPU makes training faster but is
-  not required for the tiny starter configuration.
-- A UTF-8 text corpus that you have permission to use.
+- CPU support; a compatible GPU can make training faster.
+- UTF-8 text that you have permission to use.
 
 ## 1. Install
 
@@ -37,16 +39,18 @@ Activate the environment, then install:
 pip install -r model/requirements.txt
 ```
 
-## 2. Prepare data
+## 2. Prepare training data
 
-Create `model/data/train.txt`. Start with original text that you wrote and
-have permission to use. See [data/README.md](data/README.md).
+Create `model/data/train.txt`. Begin with original text you wrote or text
+whose license permits this use. See [data/README.md](data/README.md).
+Do not put passwords, private conversations, personal records, or other
+sensitive information into the training corpus.
 
-The trainer uses the first 90% of the bytes for training and the last 10% for
-validation. Keep related passages together if you want a meaningful validation
-split.
+The trainer uses the first 90% of bytes for training and the last 10% for
+validation. This is a simple starter split, not a sophisticated dataset
+curation pipeline.
 
-## 3. Train from scratch
+## 3. Train FCT from scratch
 
 Run from the repository root:
 
@@ -54,10 +58,11 @@ Run from the repository root:
 python model/train.py --data model/data/train.txt --steps 3000
 ```
 
-The model starts with randomly initialized weights. The best validation
-checkpoint is saved to `model/checkpoints/froggy-gpt.pt`.
+FCT starts with randomly initialized weights. The best validation checkpoint
+is saved to `model/checkpoints/fct.pt`, with metadata in
+`model/checkpoints/model-info.json`.
 
-For a smaller CPU test:
+For a small CPU smoke-test run:
 
 ```bash
 python model/train.py --data model/data/train.txt --steps 100 --batch-size 4 --block-size 64 --n-embd 64 --n-head 4 --n-layer 2 --device cpu
@@ -66,12 +71,14 @@ python model/train.py --data model/data/train.txt --steps 100 --batch-size 4 --b
 ## 4. Generate text
 
 ```bash
-python model/generate.py --prompt "FroggyAI: "
+python model/generate.py --prompt "User: Hello\nFCT: "
 ```
 
-## Architecture
+FCT must be trained first. The greeting shortcuts in `greetings.py` are
+simple application logic; they are not proof that the neural model learned
+those responses.
 
-The initial configuration is deliberately small:
+## Initial architecture
 
 - Vocabulary: 256 UTF-8 byte values.
 - Context length: 128 tokens by default.
@@ -79,23 +86,26 @@ The initial configuration is deliberately small:
 - Transformer blocks: 4.
 - Attention heads: 4.
 - Objective: predict the next byte at every position.
+- Initialization: random; no pretrained weights.
 
-The trainer saves the exact architecture configuration with each checkpoint.
+This small configuration is a starting point for experimentation, not a
+claim of production readiness or broad language ability.
 
-## Cloud deployment status
+## Cloud and website status
 
-The training code runs outside Cloudflare. Cloudflare Workers AI is an inference
-platform; Cloudflare states that it does not provide GPU access for customers
-to train large language models. Running this custom PyTorch checkpoint behind
-the FroggyAI website will require a separate inference host or a compatible
-custom-model deployment path. The current website still uses its existing
-Workers AI model until that integration is implemented.
+FCT training and local generation run as ordinary Python programs outside
+Cloudflare Workers. The existing FroggyAI website currently has its own
+backend model configuration; this FCT checkpoint is **not yet trained,
+hosted, or connected to the live chat website**. Website integration will
+require a separate service capable of running the trained PyTorch model.
+The existing website, login, D1 memory, and file-analysis features should
+remain intact while FCT is developed.
 
 ## Roadmap
 
-1. Train and test this tiny model locally.
-2. Improve the dataset and tokenizer.
-3. Scale the architecture and training process carefully.
-4. Evaluate outputs on a held-out set.
-5. Build a chat-format training dataset and instruction-tuning stage.
-6. Host the trained model and connect it to the FroggyAI API.
+1. Prepare a small, permission-cleared training corpus.
+2. Run a CPU smoke test and fix any issues found.
+3. Train the starter model and inspect validation loss and generated samples.
+4. Improve tokenizer, dataset quality, and conversational formatting.
+5. Add instruction tuning and systematic evaluation.
+6. Host FCT inference and integrate it with the FroggyAI API when it is ready.
