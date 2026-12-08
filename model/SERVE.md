@@ -7,10 +7,9 @@ It does not call Llama, Workers AI, or a third-party model API.
 
 - Python 3.10+
 - PyTorch 2.2+
-- A trained checkpoint at `model/checkpoints/fct-chat.pt`
+- A trained checkpoint supplied at runtime
 
-Train FCT first, using the instructions in [README.md](README.md). No checkpoint or training
-dataset is included in Git.
+No checkpoint or training dataset is included in Git.
 
 ## Run locally
 
@@ -23,6 +22,25 @@ PYTHONPATH=model FCT_CHECKPOINT=model/checkpoints/fct-chat.pt FCT_API_TOKEN=repl
 
 Check `http://localhost:8000/health` for `release_version`, `model_version`, and checkpoint status. New checkpoints created by FCT 1.0 training scripts record version `1.0.0`; older checkpoints are marked as legacy. The `/generate` endpoint requires
 `Authorization: Bearer <FCT_API_TOKEN>`.
+
+## Deploy on Render
+
+The Render service uses a private Secret File so the checkpoint does not need to be committed to the public Git repository.
+
+1. Create a Base64 text copy of the checkpoint on your computer:
+
+   ```bash
+   python -c "import base64; from pathlib import Path; Path('fct-chat.pt.b64').write_text(base64.b64encode(Path('fct-chat.pt').read_bytes()).decode('ascii'))"
+   ```
+
+2. Open the Render service and select **Environment**.
+3. Under **Secret Files**, add a file named `fct-chat.pt.b64`.
+4. Paste the complete contents of the generated `fct-chat.pt.b64` file, then save.
+5. Confirm the service environment variable `FCT_CHECKPOINT` is set to `/etc/secrets/fct-chat.pt.b64`.
+
+The server decodes the Base64 text in memory and loads the original PyTorch checkpoint. The Base64 copy is under 1 MB for the current starter checkpoint, within Render's documented combined Secret Files size limit.
+
+The Render service also needs `FCT_API_TOKEN` set as an environment variable. Keep its value private; it must match the Cloudflare Worker secret of the same name.
 
 ## Docker
 
@@ -37,15 +55,15 @@ is copied into the image. Keep the image private: it contains the trained model 
 
 ## Connect FroggyAI on Cloudflare
 
-After hosting this service at a reachable HTTPS address, configure these Worker variables/secrets:
+Configure these Worker variables/secrets:
 
 - `FCT_API_URL`: the base URL of the inference service, for example
   `https://your-private-fct-host.example`
-- `FCT_API_TOKEN`: the same token used by the inference service
+- `FCT_API_TOKEN`: a secret matching the token on the inference service
 
-FroggyAI's `/api/chat` route now calls this FCT service. It no longer falls back to Llama
+FroggyAI's `/api/chat` route calls this FCT service. It does not fall back to Llama
 or Workers AI if FCT is unavailable. Without the trained checkpoint, a reachable host,
-and these Worker settings, chat returns a clear configuration error.
+and matching token settings, chat returns a configuration error.
 
 ## Current limitations
 
