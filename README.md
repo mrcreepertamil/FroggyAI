@@ -62,3 +62,17 @@ and text generation instructions. This is a small educational prototype, not
 yet the model serving the live website. The current website continues to use
 the configured Cloudflare Workers AI model until a separate inference host is
 connected.
+
+
+## FroggyImage: training an original image model
+
+The `image_model/` folder contains a small text-conditioned diffusion-model
+prototype with a compact U-Net, byte-level prompt encoding, and training and
+generation scripts. It starts from random weights and does not use a pretrained
+image model or image-generation API.
+
+See [image_model/README.md](image_model/README.md) for dataset preparation,
+training, and generation instructions. This is an experimental 64x64 prototype,
+not a trained general-purpose image generator and not connected to the live
+website. Training requires suitable compute outside a standard Cloudflare
+Worker; deployment and website integration are future steps.
