@@ -60,6 +60,10 @@ PYTHONPATH=model python -m unittest discover -s model/tests -v
 
 These tests validate core software behaviour. Passing them does not measure conversational intelligence or factual accuracy.
 
+## Compare training approaches
+
+See [TRAINING_PLAN.md](TRAINING_PLAN.md) for a step-by-step comparison of training FCT from scratch versus fine-tuning an existing compatible checkpoint. The conversational trainer accepts `--init-checkpoint PATH`; without that option it starts from random weights. Both experiments should use the same reviewed dataset and held-out examples. Keep the old checkpoint as a backup and do not train on the Render inference service.
+
 ## Prepare training data
 
 ### Raw text
