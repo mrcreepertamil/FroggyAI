@@ -9,7 +9,7 @@ from pathlib import Path
 
 import torch
 
-from froggy_model import FCT
+from froggy_model import FCT, FCT_VERSION, FCT_ARCHITECTURE, FCT_TOKENIZER
 
 
 def parse_args() -> argparse.Namespace:
@@ -143,15 +143,21 @@ def main() -> None:
                     "step": step,
                     "validation_loss": best_validation,
                     "model_name": "FCT",
+                    "model_version": FCT_VERSION,
+                    "architecture": FCT_ARCHITECTURE,
+                    "checkpoint_format": 1,
                     "model_full_name": "Froggy Conversation Transformer",
                     "training": "from-scratch",
-                    "tokenizer": "utf8-byte-v1",
+                    "tokenizer": FCT_TOKENIZER,
                 }
                 torch.save(checkpoint, output_dir / "fct.pt")
                 (output_dir / "model-info.json").write_text(
                     json.dumps(
                         {
                             "name": "FCT",
+                            "version": FCT_VERSION,
+                            "architecture": FCT_ARCHITECTURE,
+                            "checkpoint_format": 1,
                             "full_name": "Froggy Conversation Transformer",
                             "training": "from-scratch",
                             "pretrained_weights": False,
