@@ -17,9 +17,9 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 try:
-    from .froggy_model import FCT, FCT_VERSION
+    from .froggy_model import FCT, FCT_VERSION, model_from_checkpoint
 except ImportError:
-    from froggy_model import FCT, FCT_VERSION
+    from froggy_model import FCT, FCT_VERSION, model_from_checkpoint
 
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
@@ -73,7 +73,7 @@ def load_model() -> None:
         return
     DEVICE = choose_device()
     checkpoint = load_checkpoint(CHECKPOINT, DEVICE)
-    MODEL = FCT(**checkpoint["model_config"]).to(DEVICE)
+    MODEL = model_from_checkpoint(checkpoint).to(DEVICE)
     MODEL.load_state_dict(checkpoint["model_state"])
     MODEL_VERSION = checkpoint.get("model_version", "0.x-legacy-checkpoint")
     MODEL.eval()
@@ -123,7 +123,7 @@ def generate(
     if not latest_user:
         raise HTTPException(status_code=400, detail="At least one user message is required.")
 
-    system_budget = min(48, max(0, context_budget // 3))
+    system_budget = min(160, max(0, context_budget // 3))
     system_bytes = system_text.encode("utf-8")[-system_budget:] if system_budget else b""
     suffix = b"\nFCT:"
     prefix = (b"System: " + system_bytes + b"\n") if system_bytes else b""
