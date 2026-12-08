@@ -51,16 +51,15 @@ Workers AI usage may incur charges depending on the Cloudflare plan and current 
 
 The deployed app is designed as a single-owner personal tool with one shared password. It is not yet a multi-user product with separate accounts or per-user memory isolation.
 
-## FCT: Froggy Conversation Transformer
+## FCT 1.0: Froggy Conversation Transformer
 
-The `model/` folder contains FCT, FroggyAI's original chatbot language-model
-experiment. It is a small encoder-decoder, byte-level Transformer initialized
+The `model/` folder contains FCT 1.0, FroggyAI's first versioned original chatbot language-model engine. It is a small encoder-decoder, byte-level Transformer initialized
 with random weights and trained from scratch. It does not load, call, or depend
 on Llama, GPT, BERT, or any other external or pretrained AI model. Both
 Transformer stacks are part of FCT itself.
 
-See [model/README.md](model/README.md) for setup, dataset preparation,
-training, and text-generation instructions. FCT is an experimental model and still needs training plus a reachable inference host.
+See [model/README.md](model/README.md) for setup, regression tests, dataset preparation,
+training, and text-generation instructions. FCT 1.0 is a versioned software/model-engine release; a capable trained checkpoint and reachable inference host are still separate requirements.
 The Worker-side integration is now committed, but it will not answer chats until a
 checkpoint is trained, the service is hosted, and the two FCT Worker settings are configured.
 
