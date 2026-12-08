@@ -161,7 +161,7 @@ def main() -> None:
                             "full_name": "Froggy Conversation Transformer",
                             "training": "from-scratch",
                             "pretrained_weights": False,
-                            "tokenizer": "utf8-byte-v1",
+                            "tokenizer": FCT_TOKENIZER,
                             "step": step,
                             "validation_loss": best_validation,
                             "model_config": model_config,
