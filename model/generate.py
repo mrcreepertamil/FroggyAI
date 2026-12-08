@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 
 from froggy_model import FroggyGPT
-from greetings import get_greeting, is_greeting
+from greetings import get_greeting, get_how_are_you_reply, is_greeting, is_how_are_you
 
 
 def main() -> None:
@@ -22,6 +22,10 @@ def main() -> None:
 
     # Handle simple greetings directly so the starter model can greet users
     # even before it has learned conversational patterns from training data.
+    if is_how_are_you(args.prompt):
+        print(get_how_are_you_reply())
+        return
+
     if is_greeting(args.prompt):
         print(get_greeting())
         return
