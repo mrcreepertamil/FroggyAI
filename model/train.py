@@ -1,4 +1,4 @@
-"""Train FroggyGPT from random initialization on a UTF-8 text file."""
+"""Train FCT (Froggy Conversation Transformer) from random initialization."""
 from __future__ import annotations
 
 import argparse
@@ -9,11 +9,11 @@ from pathlib import Path
 
 import torch
 
-from froggy_model import FroggyGPT
+from froggy_model import FCT
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train the FroggyAI language model from scratch.")
+    parser = argparse.ArgumentParser(description="Train FCT from scratch.")
     parser.add_argument("--data", default="model/data/train.txt", help="UTF-8 training text file")
     parser.add_argument("--out", default="model/checkpoints", help="Checkpoint output directory")
     parser.add_argument("--steps", type=int, default=3000)
@@ -35,7 +35,9 @@ def choose_device(requested: str) -> torch.device:
     if requested != "auto":
         if requested == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA was requested but is not available.")
-        if requested == "mps" and not (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()):
+        if requested == "mps" and not (
+            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        ):
             raise RuntimeError("MPS was requested but is not available.")
         return torch.device(requested)
     if torch.cuda.is_available():
@@ -66,6 +68,8 @@ def main() -> None:
     args = parse_args()
     if args.steps < 1 or args.batch_size < 1 or args.block_size < 8:
         raise SystemExit("steps and batch-size must be positive; block-size must be at least 8.")
+    if args.eval_interval < 1 or args.eval_batches < 1:
+        raise SystemExit("eval-interval and eval-batches must be positive.")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -83,10 +87,9 @@ def main() -> None:
     if len(raw) < args.block_size * 4:
         raise SystemExit(
             f"Training file is only {len(raw)} bytes. Add more text; "
-            f"at least {args.block_size * 4} bytes are required for this starter trainer."
+            f"at least {args.block_size * 4} bytes are required."
         )
 
-    # Each UTF-8 byte is one token. Vocabulary is fixed at 0..255.
     tokens = torch.tensor(list(raw), dtype=torch.long)
     split = int(len(tokens) * 0.9)
     train_data, val_data = tokens[:split], tokens[split:]
@@ -102,12 +105,12 @@ def main() -> None:
         "n_layer": args.n_layer,
         "dropout": args.dropout,
     }
-    model = FroggyGPT(**model_config).to(device)
+    model = FCT(**model_config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     output_dir = Path(args.out)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Training FroggyGPT from random initialization on {device}.")
+    print(f"Training FCT (Froggy Conversation Transformer) from random initialization on {device}.")
     print(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
     print(f"Training bytes: {len(train_data):,}; validation bytes: {len(val_data):,}")
 
@@ -139,14 +142,19 @@ def main() -> None:
                     "model_config": model_config,
                     "step": step,
                     "validation_loss": best_validation,
+                    "model_name": "FCT",
+                    "model_full_name": "Froggy Conversation Transformer",
+                    "training": "from-scratch",
                     "tokenizer": "utf8-byte-v1",
                 }
-                torch.save(checkpoint, output_dir / "froggy-gpt.pt")
+                torch.save(checkpoint, output_dir / "fct.pt")
                 (output_dir / "model-info.json").write_text(
                     json.dumps(
                         {
-                            "name": "FroggyGPT",
+                            "name": "FCT",
+                            "full_name": "Froggy Conversation Transformer",
                             "training": "from-scratch",
+                            "pretrained_weights": False,
                             "tokenizer": "utf8-byte-v1",
                             "step": step,
                             "validation_loss": best_validation,
@@ -157,7 +165,7 @@ def main() -> None:
                     encoding="utf-8",
                 )
 
-    print(f"Best checkpoint saved to {output_dir / 'froggy-gpt.pt'}")
+    print(f"Best FCT checkpoint saved to {output_dir / 'fct.pt'}")
 
 
 if __name__ == "__main__":
