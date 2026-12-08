@@ -81,7 +81,9 @@ def generate(
     request: GenerateRequest,
     authorization: str | None = Header(default=None),
 ) -> dict:
-    if API_TOKEN and authorization != f"Bearer {API_TOKEN}":
+    if not API_TOKEN:
+        raise HTTPException(status_code=503, detail="FCT_API_TOKEN is not configured on the inference service.")
+    if authorization != f"Bearer {API_TOKEN}":
         raise HTTPException(status_code=401, detail="Invalid FCT API token.")
     if MODEL is None or DEVICE is None:
         raise HTTPException(
