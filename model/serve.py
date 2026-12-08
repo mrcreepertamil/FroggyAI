@@ -15,18 +15,19 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 try:
-    from .froggy_model import FCT
+    from .froggy_model import FCT, FCT_VERSION
 except ImportError:
-    from froggy_model import FCT
+    from froggy_model import FCT, FCT_VERSION
 
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
 DEVICE_NAME = os.getenv("FCT_DEVICE", "auto")
 MODEL: FCT | None = None
+MODEL_VERSION: str | None = None
 DEVICE: torch.device | None = None
 MODEL_LOCK = threading.Lock()
 
-app = FastAPI(title="FCT Inference", version="0.1.0")
+app = FastAPI(title="FCT Inference", version=FCT_VERSION)
 
 
 class Message(BaseModel):
@@ -56,13 +57,14 @@ def choose_device() -> torch.device:
 
 @app.on_event("startup")
 def load_model() -> None:
-    global MODEL, DEVICE
+    global MODEL, MODEL_VERSION, DEVICE
     if not CHECKPOINT.is_file():
         return
     DEVICE = choose_device()
     checkpoint = torch.load(CHECKPOINT, map_location=DEVICE, weights_only=True)
     MODEL = FCT(**checkpoint["model_config"]).to(DEVICE)
     MODEL.load_state_dict(checkpoint["model_state"])
+    MODEL_VERSION = checkpoint.get("model_version", "0.x-legacy-checkpoint")
     MODEL.eval()
 
 
@@ -71,6 +73,8 @@ def health() -> dict:
     return {
         "ok": MODEL is not None,
         "model": "FCT",
+        "model_version": MODEL_VERSION or FCT_VERSION,
+        "release_version": FCT_VERSION,
         "checkpoint_loaded": MODEL is not None,
         "checkpoint_path": str(CHECKPOINT),
     }
@@ -118,7 +122,11 @@ def generate(
         reply = reply.strip()
         if not reply:
             raise HTTPException(status_code=502, detail="FCT generated an empty response.")
-        return {"reply": reply, "model": "FCT"}
+        return {
+            "reply": reply,
+            "model": "FCT",
+            "model_version": MODEL_VERSION or "unknown",
+        }
     except HTTPException:
         raise
     except Exception as exc:
