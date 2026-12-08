@@ -54,9 +54,10 @@ The deployed app is designed as a single-owner personal tool with one shared pas
 ## FCT: Froggy Conversation Transformer
 
 The `model/` folder contains FCT, FroggyAI's original chatbot language-model
-experiment. It is a small decoder-only, byte-level Transformer initialized
-with random weights and trained from scratch. It does not use pretrained
-Llama or GPT weights.
+experiment. It is a small encoder-decoder, byte-level Transformer initialized
+with random weights and trained from scratch. It does not load, call, or depend
+on Llama, GPT, BERT, or any other external or pretrained AI model. Both
+Transformer stacks are part of FCT itself.
 
 See [model/README.md](model/README.md) for setup, dataset preparation,
 training, and text-generation instructions. FCT is an experimental model and still needs training plus a reachable inference host.
