@@ -11,6 +11,11 @@ import torch.nn as nn
 from torch.nn import functional as F
 
 
+FCT_VERSION = "1.0.0"
+FCT_ARCHITECTURE = "causal-encoder-decoder-transformer"
+FCT_TOKENIZER = "utf8-byte-v1"
+
+
 class FCT(nn.Module):
     """Standalone encoder-decoder Transformer trained from random initialization."""
 
@@ -24,10 +29,16 @@ class FCT(nn.Module):
         dropout: float = 0.1,
     ) -> None:
         super().__init__()
+        if n_embd <= 0 or n_head <= 0 or n_layer <= 0:
+            raise ValueError("n_embd, n_head, and n_layer must be positive")
+        if block_size < 1:
+            raise ValueError("block_size must be positive")
         if n_embd % n_head != 0:
             raise ValueError("n_embd must be divisible by n_head")
         if vocab_size != 256:
             raise ValueError("The current UTF-8 byte tokenizer requires vocab_size=256")
+        if not 0.0 <= dropout < 1.0:
+            raise ValueError("dropout must be in the range [0, 1)")
 
         self.block_size = block_size
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
@@ -78,7 +89,13 @@ class FCT(nn.Module):
         position cannot inspect future bytes. This keeps next-byte training
         compatible with the existing text and prompt/response trainers.
         """
+        if token_ids.ndim != 2:
+            raise ValueError("token_ids must have shape [batch, sequence]")
         _, sequence_length = token_ids.shape
+        if sequence_length < 1:
+            raise ValueError("token_ids must contain at least one token")
+        if targets is not None and targets.shape != token_ids.shape:
+            raise ValueError("targets must have the same shape as token_ids")
         if sequence_length > self.block_size:
             raise ValueError(
                 f"Sequence length {sequence_length} exceeds block size {self.block_size}"
@@ -125,6 +142,10 @@ class FCT(nn.Module):
         temperature: float = 0.8,
         top_k: int = 40,
     ) -> torch.Tensor:
+        if token_ids.ndim != 2 or token_ids.shape[1] < 1:
+            raise ValueError("token_ids must have shape [batch, non-empty sequence]")
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens cannot be negative")
         if temperature <= 0:
             raise ValueError("temperature must be greater than zero")
         if top_k < 0:
