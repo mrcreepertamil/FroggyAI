@@ -1,12 +1,20 @@
 # FCT — Froggy Conversation Transformer 🐸
 
-**FCT** is the name of FroggyAI's original chatbot language model. It is a
-small decoder-only Transformer initialized with random weights and trained
-from scratch. It does not load GPT, Llama, or any other pretrained model.
+**FCT** is FroggyAI's standalone, original encoder-decoder Transformer language
+model. Both its encoder and decoder are initialized with random weights and
+trained from scratch. It does not load, call, or depend on GPT, Llama, BERT,
+or any other pretrained or external AI model. The model runs using its own
+PyTorch implementation and its own trained checkpoint.
 
 ## What FCT contains
 
-- A causal Transformer language model implemented in PyTorch.
+- A Transformer **encoder** that builds contextual representations of the input.
+- A Transformer **decoder** that generates output using causal self-attention
+  and cross-attention to the encoder.
+- Causal masks on the encoder, decoder, and cross-attention to prevent future
+  bytes from leaking into next-byte predictions.
+- A standalone PyTorch implementation; no external model API or pretrained
+  model weights are used.
 - A byte-level tokenizer (UTF-8 bytes, IDs 0–255).
 - A training script that learns next-token prediction from a text file.
 - A generation script that samples text from a saved FCT checkpoint.
@@ -105,13 +113,20 @@ those responses.
 - Vocabulary: 256 UTF-8 byte values.
 - Context length: 128 tokens by default.
 - Embedding width: 128.
-- Transformer blocks: 4.
-- Attention heads: 4.
-- Objective: predict the next byte at every position.
+- Encoder layers: 4 by default.
+- Decoder layers: 4 by default.
+- Attention heads per layer: 4.
+- Objective: predict the next byte at every position through the decoder.
 - Initialization: random; no pretrained weights.
 
-This small configuration is a starting point for experimentation, not a
-claim of production readiness or broad language ability.
+The encoder and decoder use the same byte and position embedding table in
+this starter version. The encoder-decoder stack is trained jointly from
+random initialization. This small configuration is a starting point for
+experimentation, not a claim of production readiness or broad language ability.
+
+**Checkpoint compatibility:** this architecture changes the model parameter
+layout. Any checkpoint created by the previous decoder-only prototype is
+incompatible and must be retrained with the updated scripts.
 
 ## Cloud and website integration
 
