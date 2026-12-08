@@ -71,11 +71,11 @@ The inference service and local generator automatically detect FCT 1.0 encoder-d
 
 ## Training and deployment
 
-See [TRAINING_PLAN.md](TRAINING_PLAN.md) for dataset preparation, hardware guidance, and evaluation. Train locally or in a GPU notebook; do not train on the Render free inference service. Keep the current production checkpoint as a rollback copy. Only replace it after the candidate has passed tests and fixed held-out quality checks.
+See [TRAINING_PLAN.md](TRAINING_PLAN.md) for dataset preparation, hardware guidance, and evaluation. See [LLAMA_TEACHER_AND_SPEED.md](LLAMA_TEACHER_AND_SPEED.md) for the optional Meta Llama teacher workflow and inference speed controls. Train locally or in a GPU notebook; do not train on the Render free inference service. Keep the current production checkpoint as a rollback copy. Only replace it after the candidate has passed tests and fixed held-out quality checks.
 
 ## Limitations
 
-- The model is still small and has no pretrained language knowledge.
+- The model is still small and has no pretrained language knowledge. The optional Meta Llama teacher creates reviewable training drafts; it does not transfer Llama weights or run in production chat.
 - The tokenizer remains byte-level and the 512-byte context is still short compared with modern language models.
 - It may produce repetitive, nonsensical, or incorrect text.
 - It has no built-in factual database, web access, or automatic learning from live chats.
