@@ -9,7 +9,7 @@ from pathlib import Path
 
 import torch
 
-from froggy_model import FCT, FCT_VERSION
+from froggy_model import FCT, FCT_VERSION, LegacyFCT, model_from_checkpoint, FCT_ARCHITECTURE, LEGACY_ARCHITECTURE
 
 
 class FCTReleaseTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class FCTReleaseTests(unittest.TestCase):
         torch.manual_seed(7)
         self.model = FCT(
             vocab_size=256,
-            block_size=16,
+            block_size=32,
             n_embd=16,
             n_head=2,
             n_layer=1,
@@ -26,7 +26,7 @@ class FCTReleaseTests(unittest.TestCase):
         self.model.eval()
 
     def test_release_version(self):
-        self.assertEqual(FCT_VERSION, "1.0.0")
+        self.assertEqual(FCT_VERSION, "2.0.0")
 
     def test_forward_shape_and_finite_loss(self):
         tokens = torch.randint(0, 256, (2, 8))
@@ -64,7 +64,7 @@ class FCTReleaseTests(unittest.TestCase):
             torch.save(self.model.state_dict(), path)
             restored = FCT(
                 vocab_size=256,
-                block_size=16,
+                block_size=32,
                 n_embd=16,
                 n_head=2,
                 n_layer=1,
@@ -73,6 +73,27 @@ class FCTReleaseTests(unittest.TestCase):
             restored.load_state_dict(torch.load(path, weights_only=True))
             for name, tensor in self.model.state_dict().items():
                 self.assertTrue(torch.equal(tensor, restored.state_dict()[name]))
+
+    def test_v2_is_decoder_only_and_supports_longer_context(self):
+        self.assertEqual(FCT_ARCHITECTURE, "decoder-only-causal-transformer-v2")
+        self.assertEqual(self.model.block_size, 32)
+        long_tokens = torch.randint(0, 256, (1, 24))
+        with torch.inference_mode():
+            logits, _ = self.model(long_tokens)
+        self.assertEqual(tuple(logits.shape), (1, 24, 256))
+
+    def test_legacy_checkpoint_factory(self):
+        legacy = LegacyFCT(block_size=16, n_embd=16, n_head=2, n_layer=1, dropout=0.0)
+        checkpoint = {
+            "architecture": LEGACY_ARCHITECTURE,
+            "model_config": {
+                "vocab_size": 256, "block_size": 16, "n_embd": 16,
+                "n_head": 2, "n_layer": 1, "dropout": 0.0,
+            },
+        }
+        restored = model_from_checkpoint(checkpoint)
+        self.assertIsInstance(restored, LegacyFCT)
+        restored.load_state_dict(legacy.state_dict())
 
     def test_invalid_shapes_are_rejected(self):
         with self.assertRaises(ValueError):
