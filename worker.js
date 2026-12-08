@@ -34,6 +34,9 @@ function isFCTIdentityQuestion(message){
  const patterns=[
   /\b(what|which) (ai )?model (are|do) you\b/,
   /\bwhat (ai )?model (do you use|are you using)\b/,
+  /\bwhat (ai )?model (u|you) (using|use)\b/,
+  /\bwhat (ai )?model is this\b/,
+  /\bwhat are you (running|using)\b/,
   /\bwhat are you (powered by|based on)\b/,
   /\b(are|r) you (using|powered by|based on) (gpt|chatgpt|llama|bert|meta ai|gemini|claude)\b/,
   /\b(are you|you are) (gpt|chatgpt|llama|bert|meta ai|gemini|claude)\b/,
