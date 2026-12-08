@@ -55,10 +55,21 @@ this is not a production image pipeline.
 5. Evaluate photorealistic and artistic prompts separately.
 6. Profile inference and choose a supported deployment target.
 
-## Hosting
+## Standalone operation — no Cloudflare Worker required
 
-Training this PyTorch model requires compute outside a standard Cloudflare
-Worker. Cloudflare can host the FroggyAI website, API coordination and generated
-image storage, but this starter checkpoint cannot simply be run inside a Worker.
-The model is not connected to the live website and has not been trained or
-deployed.
+FroggyImage is independent of Cloudflare Workers. Its training and image
+generation scripts run as ordinary Python programs on a computer with the
+required PyTorch dependencies and suitable compute. They do not call the
+FroggyAI Worker, Workers AI, or any hosted image-generation API.
+
+Train and generate locally using the commands above. The model checkpoint and
+output PNG stay on the machine where the scripts run unless you choose to copy
+them elsewhere.
+
+The FroggyAI website is a separate deployment concern: a static Cloudflare
+Pages frontend cannot execute this Python model by itself. If you later want
+website visitors to generate images, we can connect the page directly to a
+separately hosted inference service or run the model locally for personal use.
+Neither option requires putting image inference in a Cloudflare Worker.
+
+The model has not yet been trained or deployed.
