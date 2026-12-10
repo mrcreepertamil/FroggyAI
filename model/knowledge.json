@@ -8,5 +8,10 @@
     "title": "Transformer neural networks",
     "keywords": ["Transformer", "neural network", "attention", "language model"],
     "answer": "A Transformer is a neural-network architecture that uses attention to process relationships between elements in a sequence. Language models use this architecture to predict and generate text."
+  },
+  {
+    "title": "FroggyAI hosting and data center locations",
+    "keywords": ["where is FroggyAI hosted", "FroggyAI server location", "data center", "data centre", "server region", "Render", "Singapore", "Cloudflare", "hosting"],
+    "answer": "FroggyAI's FCT inference service is hosted on Render in the Singapore region. The website is hosted on Cloudflare Pages, and its API Worker runs on Cloudflare's distributed edge network. Cloudflare can serve or process requests across its network, so there is not one single publicly specified data-center location for every website or Worker request. FroggyAI does not operate its own physical data center."
   }
 ]
