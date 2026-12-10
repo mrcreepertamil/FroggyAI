@@ -65,6 +65,51 @@ python model/train.py --data model/data/train.txt --steps 3000 --device auto
 
 Use original or appropriately licensed data. Do not include private conversations, credentials, personal records, or sensitive information. A few dozen examples only test the pipeline; they do not teach general conversation. Begin with at least 1,000 varied, reviewed examples, then expand based on held-out evaluation.
 
+
+## FCT 1.3 experimental sparse-MoE mode
+
+FCT 1.3 is an optional experiment built on the existing FCT 2.0 decoder-only
+Transformer. It adds a small top-1 sparse Mixture-of-Experts (MoE) adapter:
+each token is routed to one of several compact feed-forward experts, and a
+small load-balancing auxiliary loss discourages the router from sending every
+token to the same expert.
+
+This is an independent, lightweight adaptation of the general MoE idea
+described in DeepSeek-V3. It does **not** copy DeepSeek source code, import
+DeepSeek weights, reproduce DeepSeek's full architecture, or require DeepSeek
+at inference time. The official DeepSeek-V3 repository describes a 671B-total,
+37B-activated-parameter model; that scale is not appropriate for FCT's current
+hardware. The code repository is MIT-licensed, while its model weights have a
+separate model licence; check the relevant licence before reusing any code or
+weights.
+
+### Train an FCT 1.3 candidate
+
+Use the same reviewed JSONL data format, but save the candidate to a separate
+directory so the current checkpoint is not overwritten:
+
+```bash
+python model/train_chat.py \
+  --architecture fct-1.3-moe \
+  --num-experts 4 \
+  --data model/data/conversations.jsonl \
+  --out model/experiments/fct-1.3 \
+  --steps 2000 \
+  --batch-size 8 \
+  --device auto
+```
+
+The default FCT 2.0 trainer remains unchanged when `--architecture` is not
+specified. Fine-tuning an existing checkpoint preserves its saved architecture;
+the trainer will not silently convert FCT 2.0 or legacy FCT 1.0 weights into
+FCT 1.3. The new checkpoint records architecture
+`decoder-only-causal-transformer-v2-sparse-moe` and model version `1.3.0`.
+
+FCT 1.3 is experimental. More experts do not automatically mean better answers.
+Compare it with FCT 2.0 using the same training data, held-out evaluation set,
+training budget, and generation settings. Inspect answer quality and routing
+behaviour before considering any production use.
+
 ## FCT 1.0 checkpoint compatibility
 
 The inference service and local generator automatically detect FCT 1.0 encoder-decoder checkpoints and load them with the legacy model class. They also load FCT 2.0 decoder-only checkpoints. FCT 1.0 weights cannot be directly fine-tuned into the different v2 architecture; use a fresh v2 training run for the new model. To continue training an old checkpoint, the trainer preserves its legacy architecture.
