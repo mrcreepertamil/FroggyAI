@@ -6,7 +6,7 @@ from response_guard import fallback_response, is_readable_response, load_respons
 
 class ResponseGuardTests(unittest.TestCase):
     def setUp(self):
-        self.examples = load_response_examples("data/conversations.jsonl")
+        self.examples = load_response_examples("model/data/conversations.jsonl")
 
     def test_rejects_known_byte_level_gibberish(self):
         self.assertFalse(is_readable_response(
