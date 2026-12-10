@@ -33,6 +33,20 @@ class FCT13Tests(unittest.TestCase):
         self.assertTrue(torch.isfinite(model.moe.router.weight.grad).all().item())
         self.assertTrue(any(p.grad is not None for p in model.moe.experts.parameters()))
 
+    def test_top_k_moe_routes_to_multiple_experts_and_uses_swiglu(self):
+        model = FCT(**self.small_config(num_experts=4, moe_top_k=2, final_norm="rmsnorm"))
+        tokens = torch.randint(0, 256, (2, 8))
+        logits, loss = model(tokens, tokens)
+        self.assertEqual(tuple(logits.shape), (2, 8, 256))
+        self.assertTrue(torch.isfinite(loss).item())
+        self.assertEqual(model.moe.top_k, 2)
+        self.assertEqual(model.final_norm.__class__.__name__, "RMSNorm")
+        self.assertEqual(model.moe.experts[0].__class__.__name__, "SwiGLUExpert")
+
+    def test_invalid_moe_top_k_is_rejected(self):
+        with self.assertRaises(ValueError):
+            FCT(**self.small_config(num_experts=3, moe_top_k=4))
+
     def test_fct20_has_no_moe_parameters(self):
         model = FCT(**self.small_config())
         self.assertIsNone(model.moe)
@@ -40,7 +54,7 @@ class FCT13Tests(unittest.TestCase):
         self.assertEqual(tuple(logits.shape), (1, 5, 256))
 
     def test_checkpoint_loader_accepts_fct13_architecture(self):
-        config = self.small_config(num_experts=4)
+        config = self.small_config(num_experts=4, moe_top_k=2, final_norm="rmsnorm")
         model = FCT(**config)
         checkpoint = {"architecture": FCT13_ARCHITECTURE,
                       "model_config": config, "model_version": FCT13_VERSION}
