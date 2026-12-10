@@ -77,3 +77,16 @@ checkpoint. This improves context supervision and evaluation discipline; it
 does not by itself create broad understanding. The current 43-example starter
 dataset is far too small for that goal. Build a large, diverse, reviewed,
 licensed dataset and evaluate on questions that were never used in training.
+
+
+## Stage 0: self-supervised language pretraining
+
+Use `model/pretrain.py` on a large UTF-8 corpus to train next-byte prediction
+before conversational fine-tuning. It creates non-overlapping train,
+validation, and held-out test regions and saves a checkpoint compatible with
+`train_chat.py`. Use original or appropriately licensed data only. The
+recommended sequence is raw-text pretraining, then supervised multi-turn chat
+fine-tuning, then evaluation on a separate fixed test set. This pipeline
+provides the missing language-model pretraining stage; it does not guarantee
+human-like understanding. Corpus quality, size, model capacity, tokenizer
+efficiency, compute, and evaluation all remain limiting factors.
