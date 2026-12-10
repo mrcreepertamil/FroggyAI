@@ -26,7 +26,7 @@ function fallbackForFCTReply(reply){
  return isReadableFCTReply(reply)?reply.trim():"I don't know that yet. Can we talk about something else?";
 }
 function greetingReply(message){
- const normalized=String(message||"").toLowerCase().replace(/[^a-z ]/g," ").trim().replace(/\\s+/g," ");
+ const normalized=String(message||"").toLowerCase().replace(/[^a-z ]/g," ").trim().replace(/\s+/g," ");
  if(/^(hi|hello|hey|hi there|hello there|hey there|good morning|good afternoon|good evening)$/.test(normalized))
   return "Hi! What would you like to talk about?";
  if(/^(thanks|thank you|thanks froggy)$/.test(normalized))return "You're welcome!";
