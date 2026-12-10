@@ -48,6 +48,8 @@ def parse_args():
     parser.add_argument("--n-head", type=int, default=None)
     parser.add_argument("--n-layer", type=int, default=None)
     parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--validation-ratio", type=float, default=0.1)
+    parser.add_argument("--test-ratio", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     return parser.parse_args()
@@ -129,13 +131,11 @@ def resolve_model_config(args, checkpoint):
     return config
 
 
-def load_examples(path: Path, block_size: int) -> list[tuple[torch.Tensor, torch.Tensor]]:
+def load_examples(path: Path, block_size: int, return_groups: bool = False):
+    """Load simple prompt/response rows or full multi-turn conversations."""
     if not path.exists():
-        raise SystemExit(
-            f"Conversation dataset not found: {path}. "
-            "Create it using model/data/README.md."
-        )
-    examples = []
+        raise SystemExit(f"Conversation dataset not found: {path}. Create it using model/data/README.md.")
+    examples, groups = [], []
     for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -143,32 +143,79 @@ def load_examples(path: Path, block_size: int) -> list[tuple[torch.Tensor, torch
             item = json.loads(line)
         except json.JSONDecodeError as exc:
             raise SystemExit(f"Invalid JSON on line {line_number}: {exc}") from exc
-        prompt, response = item.get("prompt"), item.get("response")
-        if not isinstance(prompt, str) or not isinstance(response, str) or not response.strip():
-            raise SystemExit(
-                f"Line {line_number} must contain non-empty string fields 'prompt' and 'response'."
-            )
-        prompt_bytes = prompt.encode("utf-8")
-        response_bytes = response.encode("utf-8")
-        if len(response_bytes) >= block_size:
-            response_bytes = response_bytes[: block_size - 1]
-        prompt_capacity = block_size - len(response_bytes)
-        prompt_bytes = prompt_bytes[-prompt_capacity:]
-        if not prompt_bytes:
-            prompt_bytes = b" "
-        combined = prompt_bytes + response_bytes
-        ids = torch.tensor(list(combined), dtype=torch.long)
-        x = torch.zeros(block_size, dtype=torch.long)
-        y = torch.full((block_size,), -100, dtype=torch.long)
-        length = min(len(ids) - 1, block_size)
-        x[:length] = ids[:length]
-        for position in range(len(prompt_bytes) - 1, length):
-            y[position] = ids[position + 1]
-        if torch.any(y != -100):
-            examples.append((x, y))
-    if len(examples) < 2:
-        raise SystemExit("Add at least two valid prompt/response examples.")
-    return examples
+        group_id = str(item.get("conversation_id") or f"row-{line_number}")
+        pairs = []
+        if "messages" in item:
+            messages = item["messages"]
+            if not isinstance(messages, list) or len(messages) < 2:
+                raise SystemExit(f"Line {line_number}: messages must be a list with at least two turns.")
+            history = []
+            for message in messages:
+                if not isinstance(message, dict):
+                    raise SystemExit(f"Line {line_number}: each message must be an object.")
+                role, content = message.get("role"), message.get("content")
+                if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
+                    raise SystemExit(f"Line {line_number}: messages need role user/assistant and non-empty content.")
+                if role == "assistant":
+                    if not any(previous_role == "user" for previous_role, _ in history):
+                        raise SystemExit(f"Line {line_number}: assistant turn has no preceding user message.")
+                    prompt = "".join(
+                        f"{'User' if previous_role == 'user' else 'FCT'}: {previous_text}\\n"
+                        for previous_role, previous_text in history
+                    ) + "FCT:"
+                    pairs.append((prompt, content))
+                history.append((role, content))
+        else:
+            prompt, response = item.get("prompt"), item.get("response")
+            if not isinstance(prompt, str) or not prompt.strip() or not isinstance(response, str) or not response.strip():
+                raise SystemExit(f"Line {line_number} must contain non-empty prompt and response strings.")
+            pairs.append((prompt, response))
+
+        for prompt, response in pairs:
+            prompt_bytes, response_bytes = prompt.encode("utf-8"), response.encode("utf-8")
+            if len(response_bytes) >= block_size:
+                response_bytes = response_bytes[:block_size - 1]
+            prompt_bytes = prompt_bytes[-(block_size - len(response_bytes)):]
+            if not prompt_bytes:
+                prompt_bytes = b" "
+            ids = torch.tensor(list(prompt_bytes + response_bytes), dtype=torch.long)
+            x = torch.zeros(block_size, dtype=torch.long)
+            y = torch.full((block_size,), -100, dtype=torch.long)
+            length = min(len(ids) - 1, block_size)
+            x[:length] = ids[:length]
+            for position in range(len(prompt_bytes) - 1, length):
+                y[position] = ids[position + 1]
+            if torch.any(y != -100):
+                examples.append((x, y))
+                groups.append(group_id)
+    if len(examples) < 3 or len(set(groups)) < 3:
+        raise SystemExit("Add at least three examples from at least three separate conversations/rows.")
+    return (examples, groups) if return_groups else examples
+
+
+def split_examples(examples, groups, seed: int, validation_ratio: float, test_ratio: float):
+    """Split by conversation ID to prevent turns from one chat leaking across splits."""
+    if validation_ratio <= 0 or test_ratio <= 0 or validation_ratio + test_ratio >= 0.8:
+        raise SystemExit("validation-ratio and test-ratio must be positive and sum to less than 0.8.")
+    unique_groups = list(dict.fromkeys(groups))
+    if len(unique_groups) < 3:
+        raise SystemExit("At least three distinct conversation groups are required.")
+    random.Random(seed).shuffle(unique_groups)
+    validation_count = max(1, round(len(unique_groups) * validation_ratio))
+    test_count = max(1, round(len(unique_groups) * test_ratio))
+    while validation_count + test_count >= len(unique_groups):
+        if validation_count >= test_count and validation_count > 1:
+            validation_count -= 1
+        elif test_count > 1:
+            test_count -= 1
+        else:
+            raise SystemExit("Not enough distinct conversations for train/validation/test.")
+    validation_groups = set(unique_groups[:validation_count])
+    test_groups = set(unique_groups[validation_count:validation_count + test_count])
+    train = [example for example, group in zip(examples, groups) if group not in validation_groups | test_groups]
+    validation = [example for example, group in zip(examples, groups) if group in validation_groups]
+    test = [example for example, group in zip(examples, groups) if group in test_groups]
+    return train, validation, test
 
 
 @torch.no_grad()
@@ -227,11 +274,10 @@ def main():
     else:
         architecture, version = FCT_ARCHITECTURE, FCT_VERSION
 
-    examples = load_examples(Path(args.data), config["block_size"])
-    random.shuffle(examples)
-    split_at = max(1, int(len(examples) * 0.9))
-    train_examples = examples[:split_at]
-    validation_examples = examples[split_at:] or examples[-1:]
+    examples, groups = load_examples(Path(args.data), config["block_size"], return_groups=True)
+    train_examples, validation_examples, test_examples = split_examples(
+        examples, groups, args.seed, args.validation_ratio, args.test_ratio
+    )
     device = choose_device(args.device)
     model = model_class(**config).to(device)
     if checkpoint is not None:
@@ -246,7 +292,7 @@ def main():
     mode = "continuing from checkpoint" if checkpoint is not None else "from random initialization"
     print(f"Training FCT {version} {mode} on {device}.")
     print(f"Architecture: {architecture}")
-    print(f"Examples: {len(train_examples)} train, {len(validation_examples)} validation")
+    print(f"Examples: {len(train_examples)} train, {len(validation_examples)} validation, {len(test_examples)} test")
     print(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
     print(f"Model config: {json.dumps(config, sort_keys=True)}")
     if len(examples) < 100:
@@ -293,6 +339,9 @@ def main():
                         else "from-scratch-supervised-conversation",
                     "pretrained_weights": False, "tokenizer": FCT_TOKENIZER,
                     "examples": len(examples),
+                    "data_split_seed": args.seed,
+                    "validation_ratio": args.validation_ratio,
+                    "test_ratio": args.test_ratio,
                 }
                 if args.init_checkpoint:
                     metadata["initialized_from"] = str(Path(args.init_checkpoint))
@@ -302,6 +351,10 @@ def main():
                                 if key != "model_state"}, indent=2),
                     encoding="utf-8",
                 )
+    best_checkpoint = torch.load(out / "fct-chat.pt", map_location=device, weights_only=True)
+    model.load_state_dict(best_checkpoint["model_state"], strict=True)
+    test_loss = evaluate(model, test_examples, device, args.batch_size)
+    print(f"Final held-out test loss: {test_loss:.4f}")
     print(f"Best conversational checkpoint saved to {out / 'fct-chat.pt'}")
 
 
