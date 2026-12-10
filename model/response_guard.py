@@ -23,7 +23,7 @@ we were what when where which while who why will with would you your hello hi
 hey thanks thank welcome goodbye good morning morning help today please computer
 cold left windows open froggy froggyai model means transformer neural network
 architecture uses attention process sequence language data text answer question
-learn patterns examples training model weights user assistant small experimental
+learn learning patterns examples training model weights user assistant small experimental could still form reliable yet try rephrasing asking language models
 created developed project current uses byte tokenizer utf8 randomly initialized
 trained scratch not yes no useful accurate varied relevant examples improve
 """.split())
