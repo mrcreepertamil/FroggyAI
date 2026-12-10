@@ -69,8 +69,8 @@ Use original or appropriately licensed data. Do not include private conversation
 ## FCT 1.3 experimental sparse-MoE mode
 
 FCT 1.3 is an optional experiment built on the existing FCT 2.0 decoder-only
-Transformer. It adds a compact top-1 sparse Mixture-of-Experts (MoE) adapter:
-each token is routed to one of several small feed-forward experts, with a
+Transformer. It adds top-k sparse Mixture-of-Experts routing, SwiGLU expert
+feed-forward networks, RMSNorm on the final hidden state, and a routing
 load-balancing auxiliary loss. This is an independent adaptation of the MoE
 idea, not a reproduction of DeepSeekMoE and not a use of DeepSeek weights.
 
@@ -95,11 +95,10 @@ python model/train_chat.py \
 
 The default trainer remains FCT 2.0 when no architecture is specified.
 Fine-tuning preserves the checkpoint's saved architecture; FCT 2.0 and legacy
-weights are not silently converted into FCT 1.3. The candidate checkpoint
-records architecture `decoder-only-causal-transformer-v2-sparse-moe` and
-model version `1.3.0`.
+weights are not silently converted into FCT 1.3. The candidate checkpoint records model version `1.3.1` and its top-k/SwiGLU
+architecture identifier. The default top-k value is 2.
 
-This is experimental, not a demonstrated quality improvement. Compare it with
+Training also supports gradient accumulation, linear warmup, cosine learning-rate decay, and AdamW weight decay. These improve training control, not guaranteed answer quality. This is experimental, not a demonstrated quality improvement. Compare it with
 FCT 2.0 using the same reviewed data, held-out test set, training budget, and
 generation settings. Inspect generated answers before considering deployment.
 
