@@ -87,6 +87,5 @@ def fallback_response(user_text: str, examples: list[tuple[str, str]]) -> str:
     if best_score >= 0.20 and best_response:
         return best_response
     return (
-        "I'm still learning, and I couldn't form a reliable answer to that yet. "
-        "Try rephrasing it or asking me about FCT, Transformers, or language models."
+        "I don't know that yet. Can we talk about something else?"
     )
