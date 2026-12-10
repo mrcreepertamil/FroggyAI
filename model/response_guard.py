@@ -46,9 +46,11 @@ def is_readable_response(reply: str) -> bool:
     return known_ratio >= 0.42 and alphabetic_ratio >= 0.55
 
 
-def load_response_examples(path: Path) -> list[tuple[str, str]]:
+def load_response_examples(path: Path | str) -> list[tuple[str, str]]:
+    """Load reviewed prompt/response pairs from a path or path-like string."""
     examples: list[tuple[str, str]] = []
     try:
+        path = Path(path)
         for line in path.read_text(encoding="utf-8").splitlines():
             item = json.loads(line)
             prompt, response = item.get("prompt"), item.get("response")
