@@ -1,0 +1,12 @@
+[
+  {
+    "title": "FCT and FroggyAI",
+    "keywords": ["FCT", "FroggyAI", "Froggy AI", "model", "byte tokenizer"],
+    "answer": "FCT is the language model developed for FroggyAI. Its current design uses a byte-level UTF-8 tokenizer. The model's actual abilities depend on its training data, checkpoint, and evaluation."
+  },
+  {
+    "title": "Transformer neural networks",
+    "keywords": ["Transformer", "neural network", "attention", "language model"],
+    "answer": "A Transformer is a neural-network architecture that uses attention to process relationships between elements in a sequence. Language models use this architecture to predict and generate text."
+  }
+]
