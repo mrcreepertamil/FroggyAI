@@ -2,8 +2,9 @@
 
 JSONL format: one object per line with string fields "prompt" and "response".
 Only response bytes contribute to the loss; prompt bytes provide context.
-New scratch runs use FCT v2. Compatible FCT 1.0 checkpoints remain loadable
-for legacy continuation, but cannot be converted into the new architecture.
+Scratch runs default to FCT 2.0; an optional FCT 1.3 sparse-MoE experiment is
+available with --architecture fct-1.3-moe. Compatible FCT 1.0 checkpoints
+remain loadable for legacy continuation.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import torch
 from froggy_model import (
     FCT, LegacyFCT, FCT_VERSION, FCT_ARCHITECTURE,
     LEGACY_ARCHITECTURE, LEGACY_VERSION, FCT_TOKENIZER,
+    FCT13_VERSION, FCT13_ARCHITECTURE,
 )
 
 
@@ -26,6 +28,9 @@ def parse_args():
     parser.add_argument("--data", default="model/data/conversations.jsonl")
     parser.add_argument("--out", default="model/checkpoints")
     parser.add_argument("--init-checkpoint", default=None)
+    parser.add_argument("--architecture", choices=("fct-2.0", "fct-1.3-moe"), default=None)
+    parser.add_argument("--num-experts", type=int, default=None,
+                        help="Expert count for a new FCT 1.3 run (default: 4).")
     parser.add_argument("--steps", type=int, default=2000)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--block-size", type=int, default=None)
@@ -62,20 +67,39 @@ def resolve_model_config(args, checkpoint):
         "n_head": 4, "n_layer": 4, "dropout": 0.1,
     }
     if checkpoint is None:
+        requested_architecture = getattr(args, "architecture", None) or "fct-2.0"
         for name in ("block_size", "n_embd", "n_head", "n_layer", "dropout"):
-            if getattr(args, name) is not None:
+            if getattr(args, name, None) is not None:
                 defaults[name] = getattr(args, name)
+        if requested_architecture == "fct-1.3-moe":
+            requested_experts = getattr(args, "num_experts", None)
+            defaults["num_experts"] = 4 if requested_experts is None else requested_experts
+            defaults["moe_aux_loss_weight"] = 0.01
+            if defaults["num_experts"] < 2:
+                raise SystemExit("--num-experts must be at least 2 for FCT 1.3.")
+        elif getattr(args, "num_experts", None) is not None:
+            raise SystemExit("--num-experts is only available with --architecture fct-1.3-moe.")
         return defaults
 
     saved = checkpoint.get("model_config")
     if not isinstance(saved, dict):
         raise SystemExit("The checkpoint has no model_config; cannot safely continue training.")
     architecture = checkpoint.get("architecture")
-    if architecture not in (None, LEGACY_ARCHITECTURE, FCT_ARCHITECTURE):
+    if architecture not in (None, LEGACY_ARCHITECTURE, FCT_ARCHITECTURE, FCT13_ARCHITECTURE):
         raise SystemExit(f"Unsupported checkpoint architecture: {architecture}")
+    requested_architecture = getattr(args, "architecture", None)
+    expected_architecture = {"fct-2.0": FCT_ARCHITECTURE,
+                             "fct-1.3-moe": FCT13_ARCHITECTURE}.get(requested_architecture)
+    if expected_architecture is not None and architecture not in (expected_architecture, None):
+        raise SystemExit("A checkpoint's architecture cannot be changed during fine-tuning.")
     if checkpoint.get("tokenizer", FCT_TOKENIZER) != FCT_TOKENIZER:
         raise SystemExit("Checkpoint tokenizer is incompatible with this FCT trainer.")
     config = {**defaults, **saved}
+    if architecture == FCT13_ARCHITECTURE:
+        config.setdefault("num_experts", 4)
+        config.setdefault("moe_aux_loss_weight", 0.01)
+        if config["num_experts"] < 2:
+            raise SystemExit("FCT 1.3 checkpoints must configure at least two experts.")
     if config["vocab_size"] != 256:
         raise SystemExit("This trainer only supports the current 256-ID UTF-8 byte tokenizer.")
     for name in ("block_size", "n_embd", "n_head", "n_layer"):
@@ -170,11 +194,19 @@ def main():
     config = resolve_model_config(args, checkpoint)
     if config["block_size"] < 8:
         raise SystemExit("block-size must be at least 8.")
-    architecture = checkpoint.get("architecture") if checkpoint else FCT_ARCHITECTURE
+    if checkpoint:
+        architecture = checkpoint.get("architecture")
+    else:
+        architecture = (FCT13_ARCHITECTURE if (args.architecture or "fct-2.0") == "fct-1.3-moe"
+                        else FCT_ARCHITECTURE)
     legacy = architecture in (None, LEGACY_ARCHITECTURE) if checkpoint else False
     model_class = LegacyFCT if legacy else FCT
-    architecture = LEGACY_ARCHITECTURE if legacy else FCT_ARCHITECTURE
-    version = LEGACY_VERSION if legacy else FCT_VERSION
+    if legacy:
+        architecture, version = LEGACY_ARCHITECTURE, LEGACY_VERSION
+    elif architecture == FCT13_ARCHITECTURE:
+        version = FCT13_VERSION
+    else:
+        architecture, version = FCT_ARCHITECTURE, FCT_VERSION
 
     examples = load_examples(Path(args.data), config["block_size"])
     random.shuffle(examples)
@@ -194,6 +226,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     mode = "continuing from checkpoint" if checkpoint is not None else "from random initialization"
     print(f"Training FCT {version} {mode} on {device}.")
+    print(f"Architecture: {architecture}")
     print(f"Examples: {len(train_examples)} train, {len(validation_examples)} validation")
     print(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
     print(f"Model config: {json.dumps(config, sort_keys=True)}")
