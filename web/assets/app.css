@@ -12,3 +12,17 @@
 .message.assistant code:not(pre code){background:#0b1510;border:1px solid #355342;border-radius:4px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}
 .message.assistant a{color:#81e5a7;text-decoration:underline}
 .message.assistant hr{border:0;border-top:1px solid #45634f;margin:12px 0}
+
+
+/* Interaction and accessibility polish */
+button, .file-button { transition: transform 120ms ease, filter 120ms ease, border-color 120ms ease; }
+button:hover:not(:disabled), .file-button:hover { filter: brightness(1.08); }
+button:active:not(:disabled), .file-button:active { transform: translateY(1px); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .file-button:focus-visible { outline: 2px solid #81e5a7; outline-offset: 3px; }
+.composer textarea { min-height: 42px; }
+.send { cursor: pointer; flex: 0 0 44px; }
+.send:disabled { cursor: wait; opacity: .55; }
+.message { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
