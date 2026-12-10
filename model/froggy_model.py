@@ -12,9 +12,55 @@ from torch.nn import functional as F
 
 FCT_VERSION = "2.0.0"
 FCT_ARCHITECTURE = "decoder-only-causal-transformer-v2"
+FCT13_VERSION = "1.3.0"
+FCT13_ARCHITECTURE = "decoder-only-causal-transformer-v2-sparse-moe"
 FCT_TOKENIZER = "utf8-byte-v1"
 LEGACY_ARCHITECTURE = "causal-encoder-decoder-transformer"
 LEGACY_VERSION = "1.0.0"
+
+
+class SparseMoE(nn.Module):
+    """Compact top-1 sparse mixture-of-experts adapter for FCT 1.3.
+
+    This is an experimental adaptation of the general MoE concept, not a
+    reproduction of DeepSeekMoE.
+    """
+
+    def __init__(self, n_embd: int, num_experts: int, aux_loss_weight: float = 0.01):
+        super().__init__()
+        if num_experts < 2:
+            raise ValueError("num_experts must be at least 2")
+        if aux_loss_weight < 0:
+            raise ValueError("aux_loss_weight cannot be negative")
+        self.num_experts = num_experts
+        self.aux_loss_weight = aux_loss_weight
+        self.router = nn.Linear(n_embd, num_experts, bias=False)
+        self.experts = nn.ModuleList([
+            nn.Sequential(
+                nn.Linear(n_embd, 4 * n_embd),
+                nn.GELU(),
+                nn.Linear(4 * n_embd, n_embd),
+            ) for _ in range(num_experts)
+        ])
+
+    def forward(self, hidden: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        original_shape = hidden.shape
+        flat = hidden.reshape(-1, hidden.shape[-1])
+        probabilities = F.softmax(self.router(flat).float(), dim=-1)
+        selected = probabilities.argmax(dim=-1)
+        selected_weights = probabilities.gather(1, selected.unsqueeze(1)).to(flat.dtype)
+        output = torch.zeros_like(flat)
+        for expert_id, expert in enumerate(self.experts):
+            token_indices = torch.nonzero(selected == expert_id, as_tuple=False).flatten()
+            if token_indices.numel() == 0:
+                continue
+            expert_output = expert(flat.index_select(0, token_indices))
+            expert_output = expert_output * selected_weights.index_select(0, token_indices)
+            output = output.index_copy(0, token_indices, expert_output)
+        assignment_fraction = F.one_hot(selected, num_classes=self.num_experts).float().mean(dim=0)
+        mean_probability = probabilities.mean(dim=0)
+        balance_loss = self.num_experts * torch.sum(assignment_fraction * mean_probability)
+        return output.reshape(original_shape), balance_loss
 
 
 class FCT(nn.Module):
@@ -28,6 +74,8 @@ class FCT(nn.Module):
         n_head: int = 4,
         n_layer: int = 4,
         dropout: float = 0.1,
+        num_experts: int = 0,
+        moe_aux_loss_weight: float = 0.01,
     ) -> None:
         super().__init__()
         if n_embd <= 0 or n_head <= 0 or n_layer <= 0:
@@ -40,6 +88,10 @@ class FCT(nn.Module):
             raise ValueError("The current UTF-8 byte tokenizer requires vocab_size=256")
         if not 0.0 <= dropout < 1.0:
             raise ValueError("dropout must be in the range [0, 1)")
+        if num_experts not in (0,) and num_experts < 2:
+            raise ValueError("num_experts must be 0 (disabled) or at least 2")
+        if moe_aux_loss_weight < 0:
+            raise ValueError("moe_aux_loss_weight cannot be negative")
 
         self.block_size = block_size
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
@@ -55,6 +107,7 @@ class FCT(nn.Module):
             norm_first=True,
         )
         self.blocks = nn.TransformerEncoder(layer, num_layers=n_layer)
+        self.moe = SparseMoE(n_embd, num_experts, moe_aux_loss_weight) if num_experts >= 2 else None
         self.final_norm = nn.LayerNorm(n_embd)
         self.language_head = nn.Linear(n_embd, vocab_size, bias=False)
         self.language_head.weight = self.token_embedding.weight
@@ -95,6 +148,10 @@ class FCT(nn.Module):
             diagonal=1,
         )
         hidden = self.blocks(hidden, mask=causal_mask)
+        moe_balance_loss = None
+        if self.moe is not None:
+            moe_output, moe_balance_loss = self.moe(hidden)
+            hidden = hidden + moe_output
         logits = self.language_head(self.final_norm(hidden))
         loss = None
         if targets is not None:
@@ -103,6 +160,8 @@ class FCT(nn.Module):
                 targets.reshape(-1),
                 ignore_index=-100,
             )
+            if moe_balance_loss is not None:
+                loss = loss + self.moe.aux_loss_weight * moe_balance_loss
         return logits, loss
 
     @torch.no_grad()
@@ -234,7 +293,7 @@ def model_from_checkpoint(checkpoint: dict) -> nn.Module:
     if not isinstance(config, dict):
         raise ValueError("Checkpoint is missing model_config")
     architecture = checkpoint.get("architecture")
-    if architecture == FCT_ARCHITECTURE:
+    if architecture in (FCT_ARCHITECTURE, FCT13_ARCHITECTURE):
         model_class = FCT
     elif architecture in (None, LEGACY_ARCHITECTURE):
         model_class = LegacyFCT
