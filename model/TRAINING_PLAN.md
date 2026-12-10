@@ -63,3 +63,17 @@ The trainer preserves the checkpoint's architecture. An FCT 1.0 checkpoint conti
 ## Next milestone: subword tokenizer
 
 The byte tokenizer is deliberately unchanged in this release. A versioned BPE/subword tokenizer should be the next separate upgrade, including tokenizer training, saved vocabulary/merges, encode/decode tests, and checkpoint compatibility checks. Do not change token IDs under an existing checkpoint.
+
+
+## Multi-turn context and honest evaluation
+
+The supervised trainer accepts either the original prompt/response rows or
+multi-turn conversation rows with a conversation_id and a messages array.
+Each assistant turn becomes a target conditioned on earlier user and assistant
+turns. Splits are grouped by conversation ID into train, validation, and
+held-out test sets to avoid leaking turns from one conversation across splits.
+The final held-out test loss is reported after selecting the best validation
+checkpoint. This improves context supervision and evaluation discipline; it
+does not by itself create broad understanding. The current 43-example starter
+dataset is far too small for that goal. Build a large, diverse, reviewed,
+licensed dataset and evaluate on questions that were never used in training.
