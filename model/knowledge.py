@@ -7,6 +7,12 @@ from pathlib import Path
 from typing import Any
 
 _WORD_RE = re.compile(r"[a-z0-9']+")
+_STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do",
+    "does", "for", "from", "how", "i", "in", "is", "it", "me", "my", "of",
+    "on", "or", "the", "this", "to", "what", "when", "where", "which",
+    "who", "why", "with", "you", "your", "use", "uses", "tell", "about",
+}
 
 
 def load_knowledge(path: Path) -> list[dict[str, Any]]:
@@ -44,7 +50,10 @@ def retrieve_answer(
     threshold: float = 0.34,
 ) -> dict[str, str] | None:
     """Return a curated answer only when query/entry keyword overlap is strong."""
-    query_words = set(_WORD_RE.findall(query.lower()))
+    query_words = {
+        word for word in _WORD_RE.findall(query.lower())
+        if word not in _STOP_WORDS and len(word) > 1
+    }
     if not query_words:
         return None
 
@@ -58,12 +67,12 @@ def retrieve_answer(
         if not entry_words:
             continue
         intersection = query_words & entry_words
-        # Jaccard overlap avoids rewarding entries just for having many keywords.
-        score = len(intersection) / len(query_words | entry_words)
+        # Measure query coverage: a concise question can match a richer entry.
+        score = len(intersection) / len(query_words)
         if score > best_score:
             best_score, best_entry = score, entry
 
-    if best_entry is None or best_score < threshold:
+    if best_entry is None or best_score < max(threshold, 0.60):
         return None
     return {
         "title": best_entry["title"],
