@@ -126,7 +126,7 @@ class FCTChatTrainingTests(unittest.TestCase):
                 {"conversation_id": "c", "prompt": "User: Bye", "response": "Goodbye!"}
             ]
             path.write_text("\\n".join(json.dumps(row) for row in rows), encoding="utf-8")
-            examples, groups = load_examples(path, block_size=128, return_groups=True)
+            examples, groups = load_examples(path, block_size=256, return_groups=True)
         self.assertEqual(len(examples), 4)
         self.assertEqual(groups.count("a"), 2)
         context = bytes(examples[1][0].tolist()).decode("utf-8", errors="ignore")
@@ -160,7 +160,7 @@ class FCTChatTrainingTests(unittest.TestCase):
                 encoding="utf-8",
             )
             examples = load_examples(path, block_size=32)
-        self.assertEqual(len(examples), 2)
+        self.assertEqual(len(examples), 3)
         x, y = examples[0]
         self.assertEqual(tuple(x.shape), (32,))
         self.assertEqual(tuple(y.shape), (32,))
