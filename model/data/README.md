@@ -51,3 +51,32 @@ test sets so turns from one chat cannot leak across partitions. It reports
 held-out test loss after training. Begin with at least 1,000 varied, reviewed
 examples; broad language ability requires much larger high-quality corpora.
 More steps on a tiny dataset mostly increase memorization.
+
+
+## Stage 1: language pretraining
+
+Before chat fine-tuning, FCT can learn general text patterns with self-supervised
+next-byte prediction. Create a UTF-8 text corpus from original writing or
+datasets whose licenses permit model training. Do not use private chats,
+personal records, credentials, or material without permission.
+
+```bash
+python model/pretrain.py --data model/data/train.txt \
+  --architecture fct-1.3-moe --num-experts 4 --moe-top-k 2 \
+  --steps 10000 --batch-size 16 --gradient-accumulation-steps 2 \
+  --out model/experiments/fct-1.3-pretrain --device auto
+```
+
+Then supervised-fine-tune the resulting checkpoint on reviewed conversations:
+
+```bash
+python model/train_chat.py --architecture fct-1.3-moe \
+  --init-checkpoint model/experiments/fct-1.3-pretrain/fct-pretrain.pt \
+  --data model/data/conversations.jsonl \
+  --out model/experiments/fct-1.3-chat --steps 3000 --batch-size 8 --device auto
+```
+
+The corpus is split into separate train, validation, and test regions. The
+pretraining script saves a checkpoint that the conversational trainer can
+load. A bigger corpus is not automatically a better corpus: clean, diverse,
+well-licensed text and held-out evaluation are essential.
