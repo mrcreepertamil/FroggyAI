@@ -75,7 +75,9 @@ small load-balancing auxiliary loss discourages the router from sending every
 token to the same expert.
 
 This is an independent, lightweight adaptation of the general MoE idea
-described in DeepSeek-V3. It does **not** copy DeepSeek source code, import
+described in DeepSeek-V3. The official source repositories used as reading
+references are [DeepSeek-V3](https://github.com/deepseek-ai/DeepSeek-V3) and
+[DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1). It does **not** copy DeepSeek source code, import
 DeepSeek weights, reproduce DeepSeek's full architecture, or require DeepSeek
 at inference time. The official DeepSeek-V3 repository describes a 671B-total,
 37B-activated-parameter model; that scale is not appropriate for FCT's current
