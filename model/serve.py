@@ -18,8 +18,10 @@ from pydantic import BaseModel, Field
 
 try:
     from .froggy_model import FCT, FCT_VERSION, model_from_checkpoint
+    from .response_guard import fallback_response, is_readable_response, load_response_examples
 except ImportError:
     from froggy_model import FCT, FCT_VERSION, model_from_checkpoint
+    from response_guard import fallback_response, is_readable_response, load_response_examples
 
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
@@ -30,6 +32,7 @@ MODEL: FCT | None = None
 MODEL_VERSION: str | None = None
 DEVICE: torch.device | None = None
 MODEL_LOCK = threading.Lock()
+RESPONSE_EXAMPLES: list[tuple[str, str]] = []
 
 app = FastAPI(title="FCT Inference", version=FCT_VERSION)
 
@@ -70,7 +73,8 @@ def load_checkpoint(path: Path, device: torch.device) -> dict:
 
 @app.on_event("startup")
 def load_model() -> None:
-    global MODEL, MODEL_VERSION, DEVICE
+    global MODEL, MODEL_VERSION, DEVICE, RESPONSE_EXAMPLES
+    RESPONSE_EXAMPLES = load_response_examples(Path(__file__).resolve().parent / "data" / "conversations.jsonl")
     if not CHECKPOINT.is_file():
         return
     DEVICE = choose_device()
@@ -161,8 +165,12 @@ def generate(
             if stop in reply:
                 reply = reply.split(stop, 1)[0]
         reply = reply.strip()
-        if not reply:
-            raise HTTPException(status_code=502, detail="FCT generated an empty response.")
+        if not is_readable_response(reply):
+            latest_user_text = next(
+                (message.content for message in reversed(request.messages) if message.role == "user"),
+                "",
+            )
+            reply = fallback_response(latest_user_text, RESPONSE_EXAMPLES)
         return {
             "reply": reply,
             "model": "FCT",
