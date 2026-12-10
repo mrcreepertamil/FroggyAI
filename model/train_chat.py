@@ -31,6 +31,14 @@ def parse_args():
     parser.add_argument("--architecture", choices=("fct-2.0", "fct-1.3-moe"), default=None)
     parser.add_argument("--num-experts", type=int, default=None,
                         help="Expert count for a new FCT 1.3 run (default: 4).")
+    parser.add_argument("--moe-top-k", type=int, default=2,
+                        help="Experts selected per token in FCT 1.3 (default: 2).")
+    parser.add_argument("--gradient-accumulation-steps", type=int, default=1,
+                        help="Micro-batches per optimizer update.")
+    parser.add_argument("--warmup-steps", type=int, default=0,
+                        help="Linear learning-rate warmup steps.")
+    parser.add_argument("--min-learning-rate-ratio", type=float, default=0.1,
+                        help="Cosine schedule floor as a fraction of the peak learning rate.")
     parser.add_argument("--steps", type=int, default=2000)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--block-size", type=int, default=None)
@@ -75,6 +83,10 @@ def resolve_model_config(args, checkpoint):
             requested_experts = getattr(args, "num_experts", None)
             defaults["num_experts"] = 4 if requested_experts is None else requested_experts
             defaults["moe_aux_loss_weight"] = 0.01
+            defaults["moe_top_k"] = getattr(args, "moe_top_k", 2)
+            defaults["final_norm"] = "rmsnorm"
+            if not 1 <= defaults["moe_top_k"] <= defaults["num_experts"]:
+                raise SystemExit("--moe-top-k must be between 1 and --num-experts.")
             if defaults["num_experts"] < 2:
                 raise SystemExit("--num-experts must be at least 2 for FCT 1.3.")
         elif getattr(args, "num_experts", None) is not None:
@@ -98,6 +110,10 @@ def resolve_model_config(args, checkpoint):
     if architecture == FCT13_ARCHITECTURE:
         config.setdefault("num_experts", 4)
         config.setdefault("moe_aux_loss_weight", 0.01)
+        config.setdefault("moe_top_k", 2)
+        config.setdefault("final_norm", "rmsnorm")
+        if not 1 <= config["moe_top_k"] <= config["num_experts"]:
+            raise SystemExit("FCT 1.3 moe_top_k must be between 1 and num_experts.")
         if config["num_experts"] < 2:
             raise SystemExit("FCT 1.3 checkpoints must configure at least two experts.")
     if config["vocab_size"] != 256:
@@ -172,8 +188,11 @@ def evaluate(model, examples, device, batch_size):
 
 def main():
     args = parse_args()
-    if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1:
-        raise SystemExit("steps, batch-size, and eval-interval must be positive.")
+    if (args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1
+            or args.gradient_accumulation_steps < 1 or args.warmup_steps < 0):
+        raise SystemExit("steps, batch-size, eval-interval, and accumulation must be positive; warmup cannot be negative.")
+    if not 0.0 <= args.min_learning_rate_ratio <= 1.0:
+        raise SystemExit("min-learning-rate-ratio must be between 0 and 1.")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
@@ -221,7 +240,7 @@ def main():
         except (RuntimeError, KeyError) as exc:
             raise SystemExit(f"Checkpoint weights do not match its saved configuration: {exc}") from exc
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.01)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     mode = "continuing from checkpoint" if checkpoint is not None else "from random initialization"
@@ -234,18 +253,34 @@ def main():
         print("WARNING: Very small dataset; validation results will be noisy and overfitting is likely.")
 
     best_loss = math.inf
+    optimizer.zero_grad(set_to_none=True)
     for step in range(1, args.steps + 1):
-        batch = random.choices(train_examples, k=args.batch_size)
-        x = torch.stack([pair[0] for pair in batch]).to(device)
-        y = torch.stack([pair[1] for pair in batch]).to(device)
-        _, loss = model(x, y)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
+        accumulated_loss = 0.0
+        for _micro_step in range(args.gradient_accumulation_steps):
+            batch = random.choices(train_examples, k=args.batch_size)
+            x = torch.stack([pair[0] for pair in batch]).to(device)
+            y = torch.stack([pair[1] for pair in batch]).to(device)
+            _, loss = model(x, y)
+            (loss / args.gradient_accumulation_steps).backward()
+            accumulated_loss += loss.detach().item() / args.gradient_accumulation_steps
+
+        if args.warmup_steps and step <= args.warmup_steps:
+            lr_scale = step / args.warmup_steps
+        else:
+            decay_span = max(1, args.steps - args.warmup_steps)
+            progress = min(1.0, max(0.0, (step - args.warmup_steps) / decay_span))
+            cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+            lr_scale = args.min_learning_rate_ratio + (1.0 - args.min_learning_rate_ratio) * cosine
+        current_lr = args.learning_rate * lr_scale
+        for group in optimizer.param_groups:
+            group["lr"] = current_lr
+
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
+        optimizer.zero_grad(set_to_none=True)
         if step == 1 or step % args.eval_interval == 0 or step == args.steps:
             val_loss = evaluate(model, validation_examples, device, args.batch_size)
-            print(f"step {step:>6} | train loss {loss.item():.4f} | validation loss {val_loss:.4f}")
+            print(f"step {step:>6} | train loss {accumulated_loss:.4f} | validation loss {val_loss:.4f} | lr {current_lr:.2e}")
             if val_loss < best_loss:
                 best_loss = val_loss
                 metadata = {
