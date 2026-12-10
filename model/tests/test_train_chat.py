@@ -2,10 +2,11 @@
 import json
 import tempfile
 import unittest
+import torch
 from pathlib import Path
 from types import SimpleNamespace
 
-from train_chat import load_examples, resolve_model_config
+from train_chat import load_examples, resolve_model_config, split_examples
 from froggy_model import FCT_TOKENIZER, FCT_ARCHITECTURE, FCT13_ARCHITECTURE, LEGACY_ARCHITECTURE
 
 
@@ -111,6 +112,41 @@ class FCTChatTrainingTests(unittest.TestCase):
                 "architecture": FCT_ARCHITECTURE,
             })
 
+
+    def test_multi_turn_conversation_uses_earlier_turns_as_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "multi.jsonl"
+            rows = [
+                {"conversation_id": "a", "messages": [
+                    {"role": "user", "content": "My project is FroggyAI."},
+                    {"role": "assistant", "content": "Got it. We are discussing FroggyAI."},
+                    {"role": "user", "content": "What is my project called?"},
+                    {"role": "assistant", "content": "Your project is called FroggyAI."}]},
+                {"conversation_id": "b", "prompt": "User: Hello", "response": "Hello!"},
+                {"conversation_id": "c", "prompt": "User: Bye", "response": "Goodbye!"}
+            ]
+            path.write_text("\\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+            examples, groups = load_examples(path, block_size=128, return_groups=True)
+        self.assertEqual(len(examples), 4)
+        self.assertEqual(groups.count("a"), 2)
+        context = bytes(examples[1][0].tolist()).decode("utf-8", errors="ignore")
+        self.assertIn("My project is FroggyAI.", context)
+        self.assertIn("What is my project called?", context)
+        self.assertEqual(int((examples[1][1] != -100).sum()), len("Your project is called FroggyAI.".encode("utf-8")))
+
+    def test_split_keeps_each_conversation_in_one_partition(self):
+        examples = [(torch.tensor([i]), torch.tensor([i])) for i in range(12)]
+        groups = [f"chat-{i // 2}" for i in range(12)]
+        train, validation, test = split_examples(examples, groups, 7, 0.2, 0.2)
+        group_for = {i: groups[i] for i in range(12)}
+        partitions = [
+            {group_for[int(item[0].item())] for item in part}
+            for part in (train, validation, test)
+        ]
+        self.assertFalse(partitions[0] & partitions[1])
+        self.assertFalse(partitions[0] & partitions[2])
+        self.assertFalse(partitions[1] & partitions[2])
+
     def test_jsonl_examples_only_train_on_response_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "examples.jsonl"
@@ -118,6 +154,8 @@ class FCTChatTrainingTests(unittest.TestCase):
                 json.dumps({"prompt": "User: Hi\nFCT:", "response": "Hello!"})
                 + "\n"
                 + json.dumps({"prompt": "User: Bye\nFCT:", "response": "Goodbye!"})
+                + "\n"
+                + json.dumps({"prompt": "User: Thanks", "response": "You are welcome."})
                 + "\n",
                 encoding="utf-8",
             )
