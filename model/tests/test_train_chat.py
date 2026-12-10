@@ -125,7 +125,7 @@ class FCTChatTrainingTests(unittest.TestCase):
                 {"conversation_id": "b", "prompt": "User: Hello", "response": "Hello!"},
                 {"conversation_id": "c", "prompt": "User: Bye", "response": "Goodbye!"}
             ]
-            path.write_text("\\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+            path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
             examples, groups = load_examples(path, block_size=256, return_groups=True)
         self.assertEqual(len(examples), 4)
         self.assertEqual(groups.count("a"), 2)
