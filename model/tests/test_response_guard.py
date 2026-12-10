@@ -29,7 +29,7 @@ class ResponseGuardTests(unittest.TestCase):
     def test_unknown_question_does_not_return_gibberish(self):
         answer = fallback_response("Can you explain an obscure topic?", self.examples)
         self.assertTrue(is_readable_response(answer))
-        self.assertIn("still learning", answer)
+        self.assertEqual(answer, "I don't know that yet. Can we talk about something else?")
 
 
 if __name__ == "__main__":
