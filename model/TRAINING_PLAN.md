@@ -19,6 +19,27 @@ python model/train_chat.py --data model/data/conversations.jsonl --steps 5 --bat
 
 This checks that the training pipeline runs; it does not measure intelligence. For a real initial experiment, use the default 512-byte context and 128-wide, 4-layer model, with more data and training steps.
 
+
+## Experimental FCT 1.3 comparison
+
+FCT 1.3 adds an optional compact top-1 sparse-MoE adapter inspired by the
+general Mixture-of-Experts approach discussed in DeepSeek-V3. It is not a
+DeepSeek implementation and does not use DeepSeek weights. Run it separately:
+
+```bash
+python model/train_chat.py --architecture fct-1.3-moe --num-experts 4 \
+  --data model/data/conversations.jsonl --out model/experiments/fct-1.3 \
+  --steps 2000 --batch-size 8 --device auto
+```
+
+Keep the FCT 2.0 baseline checkpoint untouched. Use identical data splits,
+training budgets, seeds where practical, and generation settings for both
+runs. Compare held-out loss and manually inspect a fixed set of questions for
+relevance, factuality, coherence, repetition, and instruction following.
+The auxiliary routing loss is a training aid, not evidence of better reasoning.
+Do not deploy the experimental checkpoint until it passes regression and
+quality checks.
+
 ## Hardware
 
 - Try the small smoke test on CPU first.
