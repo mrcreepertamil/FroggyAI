@@ -14,7 +14,7 @@ async function callFCT(env,messages,options={}){
 // service is running an older deployment without its own response guard.
 const COMMON_REPLY_WORDS = new Set(("a about after again all also am an and any are as at be because been before being below between both but by can could did do does doing down each even few for from get give go good had has have he her here him his how i if in into is it its just know like make many may me more most much must my near need no not now of off on once one only or other our out over own please same she should so some such than that the their them then there these they this those through to too up us use very was we well were what when where which while who why will with would you your hello hi hey thanks thank welcome goodbye good morning today can").split(" "));
 function isReadableFCTReply(reply){
- if(typeof reply!=="string"||!reply.trim()||reply.includes("\\uFFFD"))return false;
+ if(typeof reply!=="string"||!reply.trim()||reply.includes("\uFFFD"))return false;
  const words=reply.toLowerCase().match(/[a-z']+/g)||[];
  if(!words.length)return false;
  if(words.length<=2)return words.every(word=>COMMON_REPLY_WORDS.has(word));
