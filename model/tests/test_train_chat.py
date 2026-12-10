@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from train_chat import load_examples, resolve_model_config
-from froggy_model import FCT_TOKENIZER, FCT_ARCHITECTURE, LEGACY_ARCHITECTURE
+from froggy_model import FCT_TOKENIZER, FCT_ARCHITECTURE, FCT13_ARCHITECTURE, LEGACY_ARCHITECTURE
 
 
 def make_args(**overrides):
@@ -16,6 +16,8 @@ def make_args(**overrides):
         "n_head": None,
         "n_layer": None,
         "dropout": None,
+        "architecture": None,
+        "num_experts": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -84,6 +86,30 @@ class FCTChatTrainingTests(unittest.TestCase):
                           "architecture": FCT_ARCHITECTURE}
         )
         self.assertEqual(config["block_size"], 512)
+
+    def test_fct13_scratch_config_enables_sparse_experts(self):
+        config = resolve_model_config(make_args(architecture="fct-1.3-moe"), None)
+        self.assertEqual(config["num_experts"], 4)
+        self.assertEqual(config["moe_aux_loss_weight"], 0.01)
+
+    def test_fct13_checkpoint_architecture_is_accepted(self):
+        saved = {"vocab_size": 256, "block_size": 512, "n_embd": 128,
+                 "n_head": 4, "n_layer": 4, "dropout": 0.1,
+                 "num_experts": 4, "moe_aux_loss_weight": 0.01}
+        config = resolve_model_config(make_args(), {
+            "model_config": saved, "tokenizer": FCT_TOKENIZER,
+            "architecture": FCT13_ARCHITECTURE,
+        })
+        self.assertEqual(config["num_experts"], 4)
+
+    def test_fct13_cannot_be_switched_during_checkpoint_finetuning(self):
+        saved = {"vocab_size": 256, "block_size": 512, "n_embd": 128,
+                 "n_head": 4, "n_layer": 4, "dropout": 0.1}
+        with self.assertRaises(SystemExit):
+            resolve_model_config(make_args(architecture="fct-1.3-moe"), {
+                "model_config": saved, "tokenizer": FCT_TOKENIZER,
+                "architecture": FCT_ARCHITECTURE,
+            })
 
     def test_jsonl_examples_only_train_on_response_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
