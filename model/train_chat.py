@@ -2,8 +2,9 @@
 
 JSONL format: one object per line with string fields "prompt" and "response".
 Only response bytes contribute to the loss; prompt bytes provide context.
-New scratch runs use FCT v2. Compatible FCT 1.0 checkpoints remain loadable
-for legacy continuation, but cannot be converted into the new architecture.
+Scratch runs default to FCT 2.0; an optional FCT 1.3 sparse-MoE experiment is
+available with --architecture fct-1.3-moe. Compatible FCT 1.0 checkpoints
+remain loadable for legacy continuation.
 """
 from __future__ import annotations
 
@@ -76,7 +77,8 @@ def resolve_model_config(args, checkpoint):
             if getattr(args, name, None) is not None:
                 defaults[name] = getattr(args, name)
         if requested_architecture == "fct-1.3-moe":
-            defaults["num_experts"] = getattr(args, "num_experts", None) or 4
+            requested_experts = getattr(args, "num_experts", None)
+            defaults["num_experts"] = 4 if requested_experts is None else requested_experts
             defaults["moe_aux_loss_weight"] = 0.01
             if defaults["num_experts"] < 2:
                 raise SystemExit("--num-experts must be at least 2 for FCT 1.3.")
