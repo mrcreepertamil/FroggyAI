@@ -12,52 +12,84 @@ from torch.nn import functional as F
 
 FCT_VERSION = "2.0.0"
 FCT_ARCHITECTURE = "decoder-only-causal-transformer-v2"
-FCT13_VERSION = "1.3.0"
-FCT13_ARCHITECTURE = "decoder-only-causal-transformer-v2-sparse-moe"
+FCT13_VERSION = "1.3.1"
+FCT13_ARCHITECTURE = "decoder-only-causal-transformer-v2-sparse-moe-topk-swiglu"
 FCT_TOKENIZER = "utf8-byte-v1"
 LEGACY_ARCHITECTURE = "causal-encoder-decoder-transformer"
 LEGACY_VERSION = "1.0.0"
 
 
-class SparseMoE(nn.Module):
-    """Compact top-1 sparse mixture-of-experts adapter for FCT 1.3.
+class RMSNorm(nn.Module):
+    """RMS normalization with a learned scale and no mean subtraction."""
 
-    This is an experimental adaptation of the general MoE concept, not a
+    def __init__(self, width: int, eps: float = 1e-6):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(width))
+        self.eps = eps
+
+    def forward(self, value: torch.Tensor) -> torch.Tensor:
+        normalized = value * torch.rsqrt(value.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return normalized * self.weight
+
+
+class SwiGLUExpert(nn.Module):
+    """Feed-forward expert using a gated SwiGLU activation."""
+
+    def __init__(self, width: int):
+        super().__init__()
+        hidden_width = 4 * width
+        self.gate = nn.Linear(width, hidden_width, bias=False)
+        self.value = nn.Linear(width, hidden_width, bias=False)
+        self.output = nn.Linear(hidden_width, width, bias=False)
+
+    def forward(self, value: torch.Tensor) -> torch.Tensor:
+        return self.output(F.silu(self.gate(value)) * self.value(value))
+
+
+class SparseMoE(nn.Module):
+    """Top-k sparse mixture-of-experts adapter for FCT 1.3.
+
+    This is an independent adaptation of general MoE ideas, not a
     reproduction of DeepSeekMoE.
     """
 
-    def __init__(self, n_embd: int, num_experts: int, aux_loss_weight: float = 0.01):
+    def __init__(
+        self, n_embd: int, num_experts: int, aux_loss_weight: float = 0.01,
+        top_k: int = 2,
+    ):
         super().__init__()
         if num_experts < 2:
             raise ValueError("num_experts must be at least 2")
+        if not 1 <= top_k <= num_experts:
+            raise ValueError("top_k must be between 1 and num_experts")
         if aux_loss_weight < 0:
             raise ValueError("aux_loss_weight cannot be negative")
         self.num_experts = num_experts
+        self.top_k = top_k
         self.aux_loss_weight = aux_loss_weight
         self.router = nn.Linear(n_embd, num_experts, bias=False)
-        self.experts = nn.ModuleList([
-            nn.Sequential(
-                nn.Linear(n_embd, 4 * n_embd),
-                nn.GELU(),
-                nn.Linear(4 * n_embd, n_embd),
-            ) for _ in range(num_experts)
-        ])
+        self.experts = nn.ModuleList([SwiGLUExpert(n_embd) for _ in range(num_experts)])
 
     def forward(self, hidden: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         original_shape = hidden.shape
         flat = hidden.reshape(-1, hidden.shape[-1])
         probabilities = F.softmax(self.router(flat).float(), dim=-1)
-        selected = probabilities.argmax(dim=-1)
-        selected_weights = probabilities.gather(1, selected.unsqueeze(1)).to(flat.dtype)
+        top_weights, top_indices = torch.topk(probabilities, self.top_k, dim=-1)
+        top_weights = top_weights / top_weights.sum(dim=-1, keepdim=True).clamp_min(1e-9)
+        top_weights = top_weights.to(flat.dtype)
         output = torch.zeros_like(flat)
+
         for expert_id, expert in enumerate(self.experts):
-            token_indices = torch.nonzero(selected == expert_id, as_tuple=False).flatten()
-            if token_indices.numel() == 0:
+            token_rows, choice_slots = torch.where(top_indices == expert_id)
+            if token_rows.numel() == 0:
                 continue
-            expert_output = expert(flat.index_select(0, token_indices))
-            expert_output = expert_output * selected_weights.index_select(0, token_indices)
-            output = output.index_copy(0, token_indices, expert_output)
-        assignment_fraction = F.one_hot(selected, num_classes=self.num_experts).float().mean(dim=0)
+            expert_input = flat.index_select(0, token_rows)
+            expert_output = expert(expert_input)
+            expert_output = expert_output * top_weights[token_rows, choice_slots].unsqueeze(-1)
+            output.index_add_(0, token_rows, expert_output)
+
+        assignments = F.one_hot(top_indices, num_classes=self.num_experts).float()
+        assignment_fraction = assignments.sum(dim=(0, 1)) / max(1, assignments.shape[0] * self.top_k)
         mean_probability = probabilities.mean(dim=0)
         balance_loss = self.num_experts * torch.sum(assignment_fraction * mean_probability)
         return output.reshape(original_shape), balance_loss
@@ -76,6 +108,8 @@ class FCT(nn.Module):
         dropout: float = 0.1,
         num_experts: int = 0,
         moe_aux_loss_weight: float = 0.01,
+        moe_top_k: int = 2,
+        final_norm: str = "layernorm",
     ) -> None:
         super().__init__()
         if n_embd <= 0 or n_head <= 0 or n_layer <= 0:
@@ -92,6 +126,10 @@ class FCT(nn.Module):
             raise ValueError("num_experts must be 0 (disabled) or at least 2")
         if moe_aux_loss_weight < 0:
             raise ValueError("moe_aux_loss_weight cannot be negative")
+        if num_experts >= 2 and not 1 <= moe_top_k <= num_experts:
+            raise ValueError("moe_top_k must be between 1 and num_experts")
+        if final_norm not in ("layernorm", "rmsnorm"):
+            raise ValueError("final_norm must be layernorm or rmsnorm")
 
         self.block_size = block_size
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
@@ -107,8 +145,8 @@ class FCT(nn.Module):
             norm_first=True,
         )
         self.blocks = nn.TransformerEncoder(layer, num_layers=n_layer)
-        self.moe = SparseMoE(n_embd, num_experts, moe_aux_loss_weight) if num_experts >= 2 else None
-        self.final_norm = nn.LayerNorm(n_embd)
+        self.moe = SparseMoE(n_embd, num_experts, moe_aux_loss_weight, moe_top_k) if num_experts >= 2 else None
+        self.final_norm = RMSNorm(n_embd) if final_norm == "rmsnorm" else nn.LayerNorm(n_embd)
         self.language_head = nn.Linear(n_embd, vocab_size, bias=False)
         self.language_head.weight = self.token_embedding.weight
         self.apply(self._init_weights)
