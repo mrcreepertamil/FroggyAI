@@ -39,7 +39,7 @@ def load_knowledge(path: Path) -> list[dict[str, Any]]:
             entries.append({
                 "title": title.strip(),
                 "answer": answer.strip(),
-                "keywords": [word.strip().lower() for word in keywords if word.strip()],
+                "keywords": [word.strip() for word in keywords if word.strip()],
             })
     return entries
 
