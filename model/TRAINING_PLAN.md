@@ -22,8 +22,7 @@ This checks that the training pipeline runs; it does not measure intelligence. F
 
 ## Experimental FCT 1.3 comparison
 
-FCT 1.3 adds an optional compact top-1 sparse-MoE adapter inspired by the
-general Mixture-of-Experts approach discussed in DeepSeek-V3. It is not a
+FCT 1.3.1 adds configurable top-k sparse-MoE routing, SwiGLU experts, final RMSNorm, and a load-balancing auxiliary loss. The trainer also supports gradient accumulation, warmup, cosine learning-rate decay, and AdamW weight decay. The design is inspired by general MoE concepts discussed in DeepSeek-V3. It is not a
 DeepSeek implementation and does not use DeepSeek weights. Run it separately:
 
 ```bash
