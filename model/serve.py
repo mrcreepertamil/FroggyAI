@@ -19,9 +19,11 @@ from pydantic import BaseModel, Field
 try:
     from .froggy_model import FCT, FCT_VERSION, model_from_checkpoint
     from .response_guard import fallback_response, is_readable_response, load_response_examples
+    from .knowledge import load_knowledge, retrieve_answer
 except ImportError:
     from froggy_model import FCT, FCT_VERSION, model_from_checkpoint
     from response_guard import fallback_response, is_readable_response, load_response_examples
+    from knowledge import load_knowledge, retrieve_answer
 
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
@@ -33,6 +35,8 @@ MODEL_VERSION: str | None = None
 DEVICE: torch.device | None = None
 MODEL_LOCK = threading.Lock()
 RESPONSE_EXAMPLES: list[tuple[str, str]] = []
+KNOWLEDGE_FILE = Path(os.getenv("FCT_KNOWLEDGE_FILE", "model/knowledge.json"))
+KNOWLEDGE_ENTRIES: list[dict] = []
 
 app = FastAPI(title="FCT Inference", version=FCT_VERSION)
 
@@ -73,8 +77,12 @@ def load_checkpoint(path: Path, device: torch.device) -> dict:
 
 @app.on_event("startup")
 def load_model() -> None:
-    global MODEL, MODEL_VERSION, DEVICE, RESPONSE_EXAMPLES
+    global MODEL, MODEL_VERSION, DEVICE, RESPONSE_EXAMPLES, KNOWLEDGE_ENTRIES
     RESPONSE_EXAMPLES = load_response_examples(Path(__file__).resolve().parent / "data" / "conversations.jsonl")
+    knowledge_path = KNOWLEDGE_FILE
+    if not knowledge_path.is_absolute():
+        knowledge_path = Path(__file__).resolve().parent.parent / knowledge_path
+    KNOWLEDGE_ENTRIES = load_knowledge(knowledge_path)
     if not CHECKPOINT.is_file():
         return
     DEVICE = choose_device()
@@ -100,6 +108,8 @@ def health() -> dict:
         "model_version": MODEL_VERSION or FCT_VERSION,
         "release_version": FCT_VERSION,
         "checkpoint_loaded": MODEL is not None,
+        "knowledge_entries": len(KNOWLEDGE_ENTRIES),
+        "knowledge_file": str(KNOWLEDGE_FILE),
         "checkpoint_path": str(CHECKPOINT),
         "device": str(DEVICE) if DEVICE is not None else None,
         "cpu_threads": CPU_THREADS if DEVICE is not None and DEVICE.type == "cpu" else None,
@@ -116,6 +126,24 @@ def generate(
         raise HTTPException(status_code=503, detail="FCT_API_TOKEN is not configured on the inference service.")
     if authorization != f"Bearer {API_TOKEN}":
         raise HTTPException(status_code=401, detail="Invalid FCT API token.")
+    # Curated knowledge can answer known questions even if the model checkpoint
+    # is temporarily unavailable. Only high-overlap matches are returned.
+    latest_user = next(
+        (message.content.strip() for message in reversed(request.messages)
+         if message.role == "user"),
+        "",
+    )
+    if not latest_user:
+        raise HTTPException(status_code=400, detail="At least one user message is required.")
+    knowledge_match = retrieve_answer(latest_user, KNOWLEDGE_ENTRIES)
+    if knowledge_match:
+        return {
+            "reply": knowledge_match["answer"],
+            "model": "FCT",
+            "model_version": MODEL_VERSION or "knowledge-retrieval",
+            "knowledge_used": True,
+            "knowledge_source": knowledge_match["title"],
+        }
     if MODEL is None or DEVICE is None:
         raise HTTPException(
             status_code=503,
@@ -131,14 +159,6 @@ def generate(
         for message in request.messages
         if message.role == "system" and message.content.strip()
     )
-    latest_user = next(
-        (message.content.strip() for message in reversed(request.messages)
-         if message.role == "user"),
-        "",
-    )
-    if not latest_user:
-        raise HTTPException(status_code=400, detail="At least one user message is required.")
-
     system_budget = min(160, max(0, context_budget // 3))
     system_bytes = system_text.encode("utf-8")[-system_budget:] if system_budget else b""
     suffix = b"\nFCT:"
