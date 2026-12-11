@@ -16,6 +16,8 @@ from pathlib import Path
 
 import torch
 
+from prompt_format import format_history_prompt
+
 from froggy_model import (
     FCT, LegacyFCT, FCT_VERSION, FCT_ARCHITECTURE,
     LEGACY_ARCHITECTURE, LEGACY_VERSION, FCT_TOKENIZER,
@@ -159,10 +161,7 @@ def load_examples(path: Path, block_size: int, return_groups: bool = False):
                 if role == "assistant":
                     if not any(previous_role == "user" for previous_role, _ in history):
                         raise SystemExit(f"Line {line_number}: assistant turn has no preceding user message.")
-                    prompt = "".join(
-                        f"{'User' if previous_role == 'user' else 'FCT'}: {previous_text}\\n"
-                        for previous_role, previous_text in history
-                    ) + "FCT:"
+                    prompt = format_history_prompt(history)
                     pairs.append((prompt, content))
                 history.append((role, content))
         else:
