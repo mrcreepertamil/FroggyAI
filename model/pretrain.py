@@ -31,6 +31,8 @@ def parse_args():
     parser.add_argument("--n-head", type=int, default=4)
     parser.add_argument("--n-layer", type=int, default=4)
     parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--mtp-depth", type=int, default=2, help="Auxiliary future-byte heads (0 disables MTP).")
+    parser.add_argument("--mtp-loss-weight", type=float, default=0.2)
     parser.add_argument("--steps", type=int, default=10000)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
@@ -99,6 +101,8 @@ def main():
         raise SystemExit("block-size must be at least 8 and n-embd must be divisible by n-head.")
     if args.warmup_steps < 0:
         raise SystemExit("warmup-steps cannot be negative.")
+    if args.mtp_depth < 0 or args.mtp_loss_weight < 0:
+        raise SystemExit("mtp-depth and mtp-loss-weight cannot be negative.")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
@@ -126,12 +130,14 @@ def main():
             "n_head": args.n_head, "n_layer": args.n_layer, "dropout": args.dropout,
             "num_experts": args.num_experts, "moe_aux_loss_weight": 0.01,
             "moe_top_k": args.moe_top_k, "final_norm": "rmsnorm",
+            "mtp_depth": args.mtp_depth, "mtp_loss_weight": args.mtp_loss_weight,
         }
         architecture, version = FCT13_ARCHITECTURE, FCT13_VERSION
     else:
         config = {
             "vocab_size": 256, "block_size": args.block_size, "n_embd": args.n_embd,
             "n_head": args.n_head, "n_layer": args.n_layer, "dropout": args.dropout,
+            "mtp_depth": args.mtp_depth, "mtp_loss_weight": args.mtp_loss_weight,
         }
         architecture, version = FCT_ARCHITECTURE, FCT_VERSION
 
