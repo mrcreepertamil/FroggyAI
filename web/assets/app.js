@@ -1,4 +1,36 @@
-(()=>{const $=s=>document.querySelector(s);const API_BASE="https://froggyai.pratheepraj263.workers.dev";let key=sessionStorage.getItem("froggy_access")||"",history=[];const headers=()=>({"Content-Type":"application/json","X-App-Password":key});async function api(path,opt){const target=path.startsWith("/api/")?API_BASE+path:path;const r=await fetch(target,Object.assign({headers:headers()},opt||{}));const d=await r.json().catch(()=>({error:"Unexpected response"}));if(!r.ok)throw Error(d.error||"Request failed");return d}
+(()=>{const $=s=>document.querySelector(s);const API_BASE="https://froggyai.pratheepraj263.workers.dev";let key=sessionStorage.getItem("froggy_access")||"",history=[],conversations=[],activeChatId=null;const headers=()=>({"Content-Type":"application/json","X-App-Password":key});async function api(path,opt){const target=path.startsWith("/api/")?API_BASE+path:path;const r=await fetch(target,Object.assign({headers:headers()},opt||{}));const d=await r.json().catch(()=>({error:"Unexpected response"}));if(!r.ok)throw Error(d.error||"Request failed");return d}
+const CHAT_STORAGE_KEY="froggy_chats_v1";
+function loadConversations(){try{const value=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||"[]");return Array.isArray(value)?value.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)):[]}catch(_e){return []}}
+function persistConversations(){try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(conversations.slice(-40)))}catch(_e){$("#auto-memory-status").textContent="Browser storage is full; older chats may not be saved."}}
+function renderChatList(){
+ const list=$("#chat-list");if(!list)return;list.replaceChildren();
+ if(!conversations.length){const empty=document.createElement("div");empty.className="chat-list-empty";empty.textContent="Your conversations will appear here.";list.append(empty);return}
+ conversations.slice().reverse().forEach(chat=>{const button=document.createElement("button");button.type="button";button.className="chat-history-item"+(chat.id===activeChatId?" active":"");button.textContent=chat.title||"New chat";button.title=button.textContent;button.onclick=()=>openConversation(chat.id);list.append(button)});
+}
+function saveActiveConversation(){
+ if(!activeChatId)return;
+ let chat=conversations.find(c=>c.id===activeChatId);
+ if(!chat){chat={id:activeChatId,title:"New chat",messages:[]};conversations.push(chat)}
+ chat.messages=history.slice(-80);
+ const first=history.find(m=>m.role==="user");if(first&&chat.title==="New chat")chat.title=first.content.slice(0,42)+(first.content.length>42?"…":"");
+ chat.updatedAt=Date.now();persistConversations();renderChatList();
+}
+function openConversation(id){
+ const chat=conversations.find(c=>c.id===id);if(!chat)return;
+ activeChatId=id;history=chat.messages.slice();$("#messages").replaceChildren();
+ history.forEach(m=>{const node=add(m.role,m.content);if(m.role==="assistant")renderMarkdown(node,m.content)});
+ renderChatList();
+}
+function startNewChat(){
+ if(history.length)saveActiveConversation();
+ activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);history=[];$("#messages").replaceChildren();$("#prompt").focus();renderChatList();
+}
+conversations=loadConversations();
+if(conversations.length){const latest=conversations.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];openConversation(latest.id)}
+else startNewChat();
+$("#new-chat").onclick=startNewChat;
+const autoMemory=$("#auto-memory");try{autoMemory.checked=localStorage.getItem("froggy_auto_memory")!=="off"}catch(_e){}
+autoMemory.onchange=()=>{try{localStorage.setItem("froggy_auto_memory",autoMemory.checked?"on":"off")}catch(_e){}$("#auto-memory-status").textContent=autoMemory.checked?"Automatic memory is on. Review or delete saved items below.":"Automatic memory is paused."};
 function add(role,text){const n=document.createElement("div");n.className="message "+role;n.textContent=text;$("#messages").append(n);n.scrollIntoView({behavior:"smooth",block:"nearest"});return n}
 
 function renderMarkdown(target,source){
@@ -55,7 +87,7 @@ $("#login-form").onsubmit=e=>{e.preventDefault();unlock()};
 $("#memory-form").onsubmit=async e=>{e.preventDefault();$("#save").disabled=true;try{await api("/api/memories",{method:"POST",body:JSON.stringify({content:$("#memory-input").value})});$("#memory-input").value="";$("#memory-status").textContent="Memory saved for future chats.";await memories()}catch(x){$("#memory-status").textContent=x.message}finally{$("#save").disabled=false}};
 let attachedFile=null;
 $("#file-input").onchange=()=>{const file=$("#file-input").files[0];attachedFile=file||null;$("#file-name").textContent=file?file.name:"";$("#file-name").classList.toggle("hidden",!file)};
-$("#chat-form").onsubmit=async e=>{e.preventDefault();const t=$("#prompt").value.trim();const file=attachedFile;if(!t&&!file)return;$("#prompt").value="";const displayText=(file?"📎 "+file.name+"\n":"")+(t||"Analyze this file and summarize its contents.");add("user",displayText);history.push({role:"user",content:displayText});$("#send").disabled=true;const pending=add("assistant",file?"Reading and analyzing "+file.name+"...":"Thinking...");try{let d;if(file){const content=await file.text();d=await api("/api/analyze",{method:"POST",body:JSON.stringify({fileName:file.name,fileContent:content,question:t||"Analyze this file and summarize its contents."})});attachedFile=null;$("#file-input").value="";$("#file-name").textContent="";$("#file-name").classList.add("hidden")}else{d=await api("/api/chat",{method:"POST",body:JSON.stringify({messages:history})})}renderMarkdown(pending,d.reply);addSources(pending,d.sources);history.push({role:"assistant",content:d.reply})}catch(x){pending.textContent=x.message;pending.classList.add("error");history.pop()}finally{$("#send").disabled=false}};
+$("#chat-form").onsubmit=async e=>{e.preventDefault();const t=$("#prompt").value.trim();const file=attachedFile;if(!t&&!file)return;$("#prompt").value="";const displayText=(file?"📎 "+file.name+"\n":"")+(t||"Analyze this file and summarize its contents.");add("user",displayText);history.push({role:"user",content:displayText});saveActiveConversation();$("#send").disabled=true;const pending=add("assistant",file?"Reading and analyzing "+file.name+"...":"Thinking...");try{let d;if(file){const content=await file.text();d=await api("/api/analyze",{method:"POST",body:JSON.stringify({fileName:file.name,fileContent:content,question:t||"Analyze this file and summarize its contents."})});attachedFile=null;$("#file-input").value="";$("#file-name").textContent="";$("#file-name").classList.add("hidden")}else{d=await api("/api/chat",{method:"POST",body:JSON.stringify({messages:history,autoSaveMemories:$("#auto-memory").checked})})}renderMarkdown(pending,d.reply);addSources(pending,d.sources);history.push({role:"assistant",content:d.reply});saveActiveConversation();if(d.memorySaved>0)$("#auto-memory-status").textContent="Saved "+d.memorySaved+" useful fact"+(d.memorySaved===1?"":"s")+" to memory. Review or delete below."}catch(x){pending.textContent=x.message;pending.classList.add("error");history.pop();saveActiveConversation()}finally{$("#send").disabled=false}};
 $("#prompt").oninput=()=>{$("#prompt").style.height="auto";$("#prompt").style.height=Math.min($("#prompt").scrollHeight,160)+"px"};
 $("#prompt").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#chat-form").requestSubmit()}};
 fetch("/api/status").then(r=>r.json()).then(d=>{if(!d.passwordConfigured){$("#login-help").textContent="APP_PASSWORD has not been configured in Cloudflare Worker secrets yet.";$("#login-status").textContent="The site is deployed, but private access is locked until the owner adds that secret."}});
