@@ -145,7 +145,7 @@ async function api(request,env,url){
   const useGemini=async(promptMessages,systemText)=>{usedGemini=true;return await callGeminiFallback(env,promptMessages,systemText)};
   try{
    try{
-    const result=await callFCT(env,[{role:"system",content:assistantSystem+"\n\nIf current information is needed or you do not know an answer, reply exactly SEARCH: followed by a short search query. Otherwise answer normally."},...messages],{max_newTokens:96,temperature:0.8});
+    const result=await callFCT(env,[{role:"system",content:assistantSystem+"\n\nIf current information is needed or you do not know an answer, reply exactly SEARCH: followed by a short search query. Otherwise answer normally."},...messages],{max_newTokens:48,temperature:0.8});
     reply=result.reply;
     const searchMatch=reply.match(/^SEARCH:\s*(.+)$/is);
     if(searchMatch){
