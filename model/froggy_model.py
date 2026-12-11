@@ -110,6 +110,8 @@ class FCT(nn.Module):
         moe_aux_loss_weight: float = 0.01,
         moe_top_k: int = 2,
         final_norm: str = "layernorm",
+        mtp_depth: int = 0,
+        mtp_loss_weight: float = 0.2,
     ) -> None:
         super().__init__()
         if n_embd <= 0 or n_head <= 0 or n_layer <= 0:
@@ -130,8 +132,12 @@ class FCT(nn.Module):
             raise ValueError("moe_top_k must be between 1 and num_experts")
         if final_norm not in ("layernorm", "rmsnorm"):
             raise ValueError("final_norm must be layernorm or rmsnorm")
+        if mtp_depth < 0 or mtp_loss_weight < 0:
+            raise ValueError("mtp_depth and mtp_loss_weight cannot be negative")
 
         self.block_size = block_size
+        self.mtp_depth = mtp_depth
+        self.mtp_loss_weight = mtp_loss_weight
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
         self.position_embedding = nn.Embedding(block_size, n_embd)
         self.dropout = nn.Dropout(dropout)
@@ -149,6 +155,10 @@ class FCT(nn.Module):
         self.final_norm = RMSNorm(n_embd) if final_norm == "rmsnorm" else nn.LayerNorm(n_embd)
         self.language_head = nn.Linear(n_embd, vocab_size, bias=False)
         self.language_head.weight = self.token_embedding.weight
+        # Lightweight parallel future-byte heads inspired by DeepSeek-V3 MTP.
+        self.future_prediction_heads = nn.ModuleList(
+            [nn.Linear(n_embd, vocab_size, bias=False) for _ in range(mtp_depth)]
+        )
         self.apply(self._init_weights)
 
     @staticmethod
@@ -200,6 +210,21 @@ class FCT(nn.Module):
             )
             if moe_balance_loss is not None:
                 loss = loss + self.moe.aux_loss_weight * moe_balance_loss
+            future_losses = []
+            for offset, future_head in enumerate(self.future_prediction_heads, start=2):
+                if offset > targets.shape[1]:
+                    break
+                future_targets = targets[:, offset - 1:]
+                if not torch.any(future_targets != -100):
+                    continue
+                future_hidden = self.final_norm(hidden[:, :-offset + 1])
+                future_logits = future_head(future_hidden)
+                future_losses.append(F.cross_entropy(
+                    future_logits.reshape(-1, future_logits.size(-1)),
+                    future_targets.reshape(-1), ignore_index=-100,
+                ))
+            if future_losses:
+                loss = loss + self.mtp_loss_weight * torch.stack(future_losses).mean()
         return logits, loss
 
     @torch.no_grad()
