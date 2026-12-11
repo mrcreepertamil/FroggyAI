@@ -27,17 +27,17 @@ function startNewChat(){
  if(history.length)saveActiveConversation();
  activeChatId="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);history=[];$("#messages").replaceChildren();$("#prompt").focus();renderChatList();
 }
-conversations=loadConversations();
-if(conversations.length){const latest=conversations.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];openConversation(latest.id)}
-else startNewChat();
-$("#new-chat").onclick=startNewChat;
-
 const mobileMenu=$("#mobile-menu"),sidebar=$("#chat-sidebar"),backdrop=$("#sidebar-backdrop");
 function closeMobileSidebar(){document.body.classList.remove("sidebar-open");if(mobileMenu)mobileMenu.setAttribute("aria-expanded","false")}
 function toggleMobileSidebar(){const open=!document.body.classList.contains("sidebar-open");document.body.classList.toggle("sidebar-open",open);if(mobileMenu)mobileMenu.setAttribute("aria-expanded",String(open))}
 if(mobileMenu)mobileMenu.onclick=toggleMobileSidebar;
 if(backdrop)backdrop.onclick=closeMobileSidebar;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMobileSidebar()});
+conversations=loadConversations();
+if(conversations.length){const latest=conversations.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];openConversation(latest.id)}
+else startNewChat();
+$("#new-chat").onclick=startNewChat;
+
 
 const themeButton=$("#theme-toggle");
 function setTheme(light){document.body.classList.toggle("light-mode",light);if(themeButton)themeButton.textContent=light?"☾ Dark":"☼ Theme";try{localStorage.setItem("froggy_theme",light?"light":"dark")}catch(_e){}}
