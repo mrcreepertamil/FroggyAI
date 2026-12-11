@@ -90,3 +90,28 @@ fine-tuning, then evaluation on a separate fixed test set. This pipeline
 provides the missing language-model pretraining stage; it does not guarantee
 human-like understanding. Corpus quality, size, model capacity, tokenizer
 efficiency, compute, and evaluation all remain limiting factors.
+
+
+## DeepSeek-inspired multi-token prediction (MTP) experiment
+
+FCT supports an auxiliary future-byte prediction objective. Its main causal
+head predicts the next byte, while lightweight parallel heads also predict
+bytes two or more positions ahead. This borrows the high-level MTP idea in
+DeepSeek-V3, but is not a reproduction of DeepSeek's sequential MTP modules.
+
+Raw-text pretraining enables two auxiliary heads by default. For a scratch
+chat-only run, opt in with `--mtp-depth 2`; use `--mtp-depth 0` to disable it.
+The configuration is saved in checkpoints and preserved during fine-tuning.
+Compare held-out loss and actual generations against an identical baseline.
+
+Example:
+
+```bash
+python model/pretrain.py --data model/data/train.txt \
+  --architecture fct-1.3-moe --num-experts 4 --mtp-depth 2 \
+  --steps 10000 --batch-size 16 \
+  --out model/experiments/fct-1.3-mtp-pretrain
+```
+
+MTP is a training objective, not a substitute for a large, high-quality,
+appropriately licensed text corpus.
