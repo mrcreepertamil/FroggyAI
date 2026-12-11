@@ -78,7 +78,7 @@ function isFCTIdentityQuestion(message){
 }
 const FCT_IDENTITY_REPLY="I'm FroggyAI, an experimental chat assistant powered by the FCT (Froggy Chat Transformer) model developed for this project. I'm not ChatGPT or a hosted copy of another commercial model. My answers can be limited, so I'll be clear when I don't know something.";
 async function api(request,env,url){
- if(url.pathname==="/api/status"&&request.method==="GET")return json({passwordConfigured:Boolean(env.APP_PASSWORD),fctConfigured:Boolean(env.FCT_API_URL),model:"FCT",modelVersion:"1.0.0",memoryEnabled:Boolean(env.DB)});
+ if(url.pathname==="/api/status"&&request.method==="GET")return json({passwordConfigured:Boolean(env.APP_PASSWORD),fctConfigured:Boolean(env.FCT_API_URL),model:"FCT",modelVersion:"2.0.0",memoryEnabled:Boolean(env.DB)});
  const auth=await authorized(request,env);if(!auth.ok)return auth.response;
  if(url.pathname==="/api/memories"&&request.method==="GET"){const {results=[]}=await env.DB.prepare("SELECT id,content,created_at FROM memories ORDER BY id DESC LIMIT 100").all();return json({memories:results})}
  if(url.pathname==="/api/memories"&&request.method==="POST"){const data=await request.json().catch(()=>({})),content=typeof data.content==="string"?data.content.trim():"";if(!content)return json({error:"Enter a memory to save."},400);if(content.length>1000)return json({error:"Memories must be 1,000 characters or fewer."},400);const memory=await env.DB.prepare("INSERT INTO memories(content) VALUES(?) RETURNING id,content,created_at").bind(content).first();return json({memory},201)}
