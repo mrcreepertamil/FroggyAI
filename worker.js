@@ -14,7 +14,7 @@ async function callDeepSeek(env,messages,options={}){
  if(!env.DEEPSEEK_INFERENCE_URL)throw new Error("DeepSeek is selected but DEEPSEEK_INFERENCE_URL is not configured on the Worker.");
  const endpoint=env.DEEPSEEK_INFERENCE_URL.replace(/\/$/,"")+"/generate";
  const headers={"content-type":"application/json"};
- if(env.DEEPSEEK_API_TOKEN)headers.authorization="Bearer "+env.DEEPSEEK_API_TOKEN;
+ if(env.DEEPSEEK_SERVICE_TOKEN)headers.authorization="Bearer "+env.DEEPSEEK_SERVICE_TOKEN;
  const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({messages,max_new_tokens:options.max_newTokens||256,temperature:options.temperature??0.6,top_k:options.top_k??40})});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.detail||data.error||"DeepSeek inference service returned an error.");
