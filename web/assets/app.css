@@ -141,3 +141,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .file-button:
  .chat-sidebar,.sidebar-backdrop{transition:none}
 }
 .light-mode .mobile-menu-btn{background:#fff;color:#245337;border-color:#bfd4c4}
+
+
+/* Keep the conversation viewport scrollable while the composer stays visible. */
+.chat{height:calc(100vh - 112px)}
+.chat-main{min-height:0;height:100%}
+.chat-main .messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+@media(max-width:700px){.chat{height:calc(100dvh - 74px)}.chat-main{height:100%;min-height:0}.chat-main .messages{min-height:0;overflow-y:auto}}
