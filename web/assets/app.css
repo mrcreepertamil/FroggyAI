@@ -73,3 +73,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .file-button:
  .tool-btn{padding:7px 8px;font-size:10px}
  .sidebar-label{font-size:9px}
 }
+
+.chat-active .hero{display:none}
+.light-mode{background:#eef5ef!important;color:#183023!important}
+.light-mode header{border-color:#c7d9cb}
+.light-mode .tag{color:#536d5b;border-color:#bfd4c4}
+.light-mode .chat{background:#f7fbf8;border-color:#c7d9cb}
+.light-mode .chat-sidebar{background:#eef5ef;border-color:#c7d9cb}
+.light-mode .new-chat-btn{background:#fff;color:#21452e;border-color:#bfd4c4}
+.light-mode .chat-history-item{color:#365943}
+.light-mode .chat-history-item:hover,.light-mode .chat-history-item.active{background:#dceee1;color:#174b2a}
+.light-mode .chat-topbar{border-color:#c7d9cb}
+.light-mode .chat-label,.light-mode .sidebar-label{color:#536d5b}
+.light-mode .auto-memory-toggle{color:#365943}
+.light-mode .chat-main .composer,.light-mode .chat-main .panel{background:#fff;color:#183023;border-color:#c7d9cb}
+.light-mode .chat-main .composer textarea{color:#183023}
+.light-mode .field{background:#f5faf6;color:#183023;border-color:#bfd4c4}
+.light-mode .message.assistant{background:#fff;color:#183023;border-color:#c7d9cb}
+.light-mode .message.user{background:#d2edda;color:#173b25}
+.light-mode .tool-btn{background:#fff;color:#245337;border-color:#bfd4c4}
