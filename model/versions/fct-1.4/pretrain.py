@@ -63,9 +63,14 @@ def main():
         raise SystemExit("Corpus is too small for separate train/validation/test splits at this context length.")
     n_val = max(a.block_size + 1, int(len(ids) * 0.05))
     n_test = max(a.block_size + 1, int(len(ids) * 0.05))
-    train = torch.tensor(ids[:-n_val-n_test], dtype=torch.long)
-    val = torch.tensor(ids[-n_val-n_test:-n_test], dtype=torch.long)
-    test = torch.tensor(ids[-n_test:], dtype=torch.long)
+    train_ids = ids[:-n_val-n_test]
+    val_ids = ids[-n_val-n_test:-n_test]
+    test_ids = ids[-n_test:]
+    if min(len(train_ids), len(val_ids), len(test_ids)) <= a.block_size + 1:
+        raise SystemExit("Each data split must contain more than block_size + 1 tokens.")
+    train = torch.tensor(train_ids, dtype=torch.long)
+    val = torch.tensor(val_ids, dtype=torch.long)
+    test = torch.tensor(test_ids, dtype=torch.long)
     device = get_device(a.device)
     model = FCT14(tokenizer.get_vocab_size(), a.block_size, a.dim, a.layers, a.heads, a.kv_heads, a.hidden_dim, a.dropout).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=a.learning_rate, weight_decay=0.1)
