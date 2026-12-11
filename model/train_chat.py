@@ -2,7 +2,7 @@
 
 JSONL format: one object per line with string fields "prompt" and "response".
 Only response bytes contribute to the loss; prompt bytes provide context.
-Scratch runs default to FCT 2.0; an optional FCT 1.3 sparse-MoE experiment is
+Scratch runs default to FCT 1.2; an optional FCT 1.3 sparse-MoE experiment is
 available with --architecture fct-1.3-moe. Compatible FCT 1.0 checkpoints
 remain loadable for legacy continuation.
 """
@@ -30,7 +30,7 @@ def parse_args():
     parser.add_argument("--data", default="model/data/conversations.jsonl")
     parser.add_argument("--out", default="model/checkpoints")
     parser.add_argument("--init-checkpoint", default=None)
-    parser.add_argument("--architecture", choices=("fct-2.0", "fct-1.3-moe"), default=None)
+    parser.add_argument("--architecture", choices=("fct-1.2", "fct-2.0", "fct-1.3-moe"), default=None)
     parser.add_argument("--num-experts", type=int, default=None,
                         help="Expert count for a new FCT 1.3 run (default: 4).")
     parser.add_argument("--moe-top-k", type=int, default=2,
@@ -82,7 +82,7 @@ def resolve_model_config(args, checkpoint):
         "mtp_depth": 0, "mtp_loss_weight": 0.2,
     }
     if checkpoint is None:
-        requested_architecture = getattr(args, "architecture", None) or "fct-2.0"
+        requested_architecture = getattr(args, "architecture", None) or "fct-1.2"
         for name in ("block_size", "n_embd", "n_head", "n_layer", "dropout"):
             if getattr(args, name, None) is not None:
                 defaults[name] = getattr(args, name)
@@ -111,7 +111,7 @@ def resolve_model_config(args, checkpoint):
     if architecture not in (None, LEGACY_ARCHITECTURE, FCT_ARCHITECTURE, FCT13_ARCHITECTURE):
         raise SystemExit(f"Unsupported checkpoint architecture: {architecture}")
     requested_architecture = getattr(args, "architecture", None)
-    expected_architecture = {"fct-2.0": FCT_ARCHITECTURE,
+    expected_architecture = {"fct-1.2": FCT_ARCHITECTURE, "fct-2.0": FCT_ARCHITECTURE,
                              "fct-1.3-moe": FCT13_ARCHITECTURE}.get(requested_architecture)
     if expected_architecture is not None and architecture not in (expected_architecture, None):
         raise SystemExit("A checkpoint's architecture cannot be changed during fine-tuning.")
@@ -269,7 +269,7 @@ def main():
     if checkpoint:
         architecture = checkpoint.get("architecture")
     else:
-        architecture = (FCT13_ARCHITECTURE if (args.architecture or "fct-2.0") == "fct-1.3-moe"
+        architecture = (FCT13_ARCHITECTURE if (args.architecture or "fct-1.2") == "fct-1.3-moe"
                         else FCT_ARCHITECTURE)
     legacy = architecture in (None, LEGACY_ARCHITECTURE) if checkpoint else False
     model_class = LegacyFCT if legacy else FCT
