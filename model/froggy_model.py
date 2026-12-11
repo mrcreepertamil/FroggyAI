@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-FCT_VERSION = "2.0.0"
+FCT_VERSION = "1.2.0"
 FCT_ARCHITECTURE = "decoder-only-causal-transformer-v2"
 FCT13_VERSION = "1.3.1"
 FCT13_ARCHITECTURE = "decoder-only-causal-transformer-v2-sparse-moe-topk-swiglu"
