@@ -29,12 +29,19 @@ def build_inference_prompt(messages, block_size: int, system_budget: int = 96) -
         for message in messages
         if message.role in ("user", "assistant") and message.content.strip()
     ]
-    conversation = format_history_prompt(history).encode("utf-8")
+    formatted_history = format_history_prompt(history).encode("utf-8")
     suffix = b"FCT:"
-    available = max(1, context_budget - len(prefix) - len(suffix))
-    if len(conversation) > available:
-        conversation = conversation[-available:]
-    prompt = prefix + conversation + suffix
+    # format_history_prompt already appends the assistant-generation marker.
+    # Separate it before truncation, then add it exactly once.
+    history_bytes = (
+        formatted_history[:-len(suffix)]
+        if formatted_history.endswith(suffix)
+        else formatted_history
+    )
+    available = max(0, context_budget - len(prefix) - len(suffix))
+    if len(history_bytes) > available:
+        history_bytes = history_bytes[-available:] if available else b""
+    prompt = prefix + history_bytes + suffix
     if len(prompt) > context_budget:
         prompt = prompt[-context_budget:]
     return prompt
