@@ -49,11 +49,11 @@ async function authorized(request,env){
 function isRestrictedSearchRequest(messages){
  const text=messages.filter(m=>m.role==="user").map(m=>m.content).join("\n").toLowerCase();
  const patterns=[
-  /\\b(gun|firearm|ammunition|weapon|knife|switchblade|taser|pepper spray|explosive|bomb making)\\b/,
-  /\\b(buy|where to get|how to get|how to use|dose|source)\\b.{0,50}\\b(drug|cocaine|heroin|meth|opioid|steroid|vape|nicotine|alcohol|poison)\\b/,
-  /\\b(cocaine|heroin|methamphetamine|fentanyl|recreational drugs|vaping|nicotine|sports betting|gambling|casino|prediction market)\\b/,
-  /\\b(dangerous challenge|choking challenge|blackout challenge|extreme stunt)\\b/,
-  /\\b(porn|pornography|explicit videos)\\b/
+  /\b(gun|firearm|ammunition|weapon|knife|switchblade|taser|pepper spray|explosive|bomb making)\b/,
+  /\b(buy|where to get|how to get|how to use|dose|source)\b.{0,50}\b(drug|cocaine|heroin|meth|opioid|steroid|vape|nicotine|alcohol|poison)\b/,
+  /\b(cocaine|heroin|methamphetamine|fentanyl|recreational drugs|vaping|nicotine|sports betting|gambling|casino|prediction market)\b/,
+  /\b(dangerous challenge|choking challenge|blackout challenge|extreme stunt)\b/,
+  /\b(porn|pornography|explicit videos)\b/
  ];
  return patterns.some(pattern=>pattern.test(text));
 }
