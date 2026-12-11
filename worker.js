@@ -29,7 +29,7 @@ function fallbackForFCTReply(reply){
 function extractAutomaticMemoryCandidates(message){
  const text=String(message||"").trim();
  if(!text||text.length>1200)return [];
- const sensitive=/\b(password|passcode|api[_ -]?key|secret|token|credit card|debit card|bank account|\d{10,}|email address|phone number|home address|street address|live at|i live in|i am \d{1,2}|i'm \d{1,2}|my age|diagnos|medication|medical|health condition|religion|political party|sexual orientation)\b/i;
+ const sensitive=/\b(password|passcode|api[_ -]?key|secret|token|credit card|debit card|bank account|\d{10,}|email address|phone number|home address|street address|live at|i live in|i am \d{1,2}|i'm \d{1,2}|my age|birthday|born on|diagnos|medication|medical|health condition|religion|hindu|muslim|christian|sikh|buddhist|jewish|atheist|political party|political view|sexual orientation|gay|lesbian|bisexual|transgender|school name|student id)\b/i;
  if(sensitive.test(text))return [];
  const candidates=text.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(s=>s.length>=12&&s.length<=240);
  const memoryPattern=/^(?:i am |i'm |i like |i love |i enjoy |i prefer |i use |i study |i play |i build |i'm building |i am building |i'm working on |i am working on |my project is |my goal is |my favorite (?:game|book|subject|language|tool) is |i usually use |i want to learn )/i;
