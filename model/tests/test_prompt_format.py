@@ -28,6 +28,7 @@ class PromptFormatTests(unittest.TestCase):
         self.assertIn("User: My project is FroggyAI.", prompt)
         self.assertIn("FCT: Got it.", prompt)
         self.assertTrue(prompt.endswith("FCT:"))
+        self.assertEqual(prompt.count("FCT:"), 2)  # one prior assistant label, one generation marker
 
     def test_inference_prompt_respects_byte_context_limit(self):
         messages = [
@@ -38,6 +39,7 @@ class PromptFormatTests(unittest.TestCase):
         prompt = build_inference_prompt(messages, block_size=128)
         self.assertLessEqual(len(prompt), 127)
         self.assertTrue(prompt.endswith(b"FCT:"))
+        self.assertEqual(prompt.count(b"FCT:"), 1)
 
     def test_system_message_is_bounded(self):
         messages = [
