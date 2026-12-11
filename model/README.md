@@ -136,6 +136,37 @@ Training also supports gradient accumulation, linear warmup, cosine learning-rat
 FCT 1.2 using the same reviewed data, held-out test set, training budget, and
 generation settings. Inspect generated answers before considering deployment.
 
+
+## DeepSeek-inspired interactive chat
+
+FroggyAI includes an optional terminal chat runner adapted from the interactive
+conversation-loop pattern in DeepSeek-V3's
+[`inference/generate.py`](https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/generate.py).
+It uses the existing FCT checkpoint, FCT byte tokenizer, and FCT prompt format;
+it does **not** load DeepSeek weights or replace FCT.
+
+Run it from the repository root after training an FCT checkpoint:
+
+```bash
+python model/deepseek_chat.py --checkpoint model/checkpoints/fct-chat.pt
+```
+
+Optional settings:
+
+```bash
+python model/deepseek_chat.py \\
+  --checkpoint model/checkpoints/fct-chat.pt \\
+  --device auto \\
+  --max-new-tokens 48 \\
+  --temperature 0.8 \\
+  --top-k 40
+```
+
+Inside the chat, use `/clear` to reset the conversation, `/help` for commands,
+and `/exit` to quit. The conversation is held in memory by the local process.
+The adapted chat-loop portions retain the DeepSeek MIT license notice in
+`model/deepseek_chat.py`; DeepSeek model weights are not included.
+
 ## FCT 1.0 checkpoint compatibility
 
 The inference service and local generator automatically detect FCT 1.0 encoder-decoder checkpoints and load them with the legacy model class. They also load FCT 1.2 decoder-only checkpoints. FCT 1.0 weights cannot be directly fine-tuned into the different 1.2 architecture; use a fresh 1.2 training run for the new model. To continue training an old checkpoint, the trainer preserves its legacy architecture.
