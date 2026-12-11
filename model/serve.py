@@ -20,10 +20,12 @@ try:
     from .froggy_model import FCT, FCT_VERSION, model_from_checkpoint
     from .response_guard import fallback_response, is_readable_response, load_response_examples
     from .knowledge import load_knowledge, retrieve_answer
+    from .prompt_format import build_inference_prompt
 except ImportError:
     from froggy_model import FCT, FCT_VERSION, model_from_checkpoint
     from response_guard import fallback_response, is_readable_response, load_response_examples
     from knowledge import load_knowledge, retrieve_answer
+    from prompt_format import build_inference_prompt
 
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
@@ -150,25 +152,8 @@ def generate(
             detail="FCT checkpoint is not available. Train FCT and set FCT_CHECKPOINT.",
         )
 
-    # The checkpoint has a very short byte-level context window. Keep a
-    # bounded system instruction and prioritize the latest user turn rather
-    # than silently discarding system messages or blindly slicing the prompt.
-    context_budget = max(1, MODEL.block_size - 1)
-    system_text = "\n".join(
-        message.content.strip()
-        for message in request.messages
-        if message.role == "system" and message.content.strip()
-    )
-    system_budget = min(160, max(0, context_budget // 3))
-    system_bytes = system_text.encode("utf-8")[-system_budget:] if system_budget else b""
-    suffix = b"\nFCT:"
-    prefix = (b"System: " + system_bytes + b"\n") if system_bytes else b""
-    user_label = b"User: "
-    available_for_user = max(1, context_budget - len(prefix) - len(user_label) - len(suffix))
-    user_bytes = latest_user.encode("utf-8")[-available_for_user:]
-    prompt_bytes = prefix + user_label + user_bytes + suffix
-    if len(prompt_bytes) > context_budget:
-        prompt_bytes = prompt_bytes[-context_budget:]
+    # Use the same role labels as supervised training and retain recent turns.
+    prompt_bytes = build_inference_prompt(request.messages, MODEL.block_size)
     input_ids = torch.tensor([list(prompt_bytes)], dtype=torch.long, device=DEVICE)
 
     try:
