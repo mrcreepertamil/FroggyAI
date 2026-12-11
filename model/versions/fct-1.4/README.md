@@ -1,7 +1,7 @@
 # FCT 1.4 — experimental generation
 
 FCT 1.4 is a new, independently initialized model generation. It lives beside
-FCT 1.0, 1.3 and 2.0; it does not replace or convert their code or checkpoints.
+FCT 1.0, 1.2 and 1.3; it does not replace or convert their code or checkpoints.
 
 ## Architecture
 
@@ -45,7 +45,7 @@ For subsequent runs with the same tokenizer, pass
 ## Compatibility and status
 
 FCT 1.4 uses a different tokenizer and parameter layout. Its checkpoints are
-not compatible with FCT 1.3 or 2.0. Do not point the production inference
+not compatible with FCT 1.2 or 1.3. Do not point the production inference
 service at these candidate checkpoints until a separate loader, evaluation,
 and explicit deployment decision exist.
 
