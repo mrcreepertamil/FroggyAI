@@ -50,6 +50,8 @@ def parse_args():
     parser.add_argument("--n-head", type=int, default=None)
     parser.add_argument("--n-layer", type=int, default=None)
     parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--mtp-depth", type=int, default=0, help="Auxiliary future-byte heads for a new model.")
+    parser.add_argument("--mtp-loss-weight", type=float, default=0.2)
     parser.add_argument("--validation-ratio", type=float, default=0.1)
     parser.add_argument("--test-ratio", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=1337)
@@ -77,12 +79,17 @@ def resolve_model_config(args, checkpoint):
     defaults = {
         "vocab_size": 256, "block_size": 512, "n_embd": 128,
         "n_head": 4, "n_layer": 4, "dropout": 0.1,
+        "mtp_depth": 0, "mtp_loss_weight": 0.2,
     }
     if checkpoint is None:
         requested_architecture = getattr(args, "architecture", None) or "fct-2.0"
         for name in ("block_size", "n_embd", "n_head", "n_layer", "dropout"):
             if getattr(args, name, None) is not None:
                 defaults[name] = getattr(args, name)
+        defaults["mtp_depth"] = args.mtp_depth
+        defaults["mtp_loss_weight"] = args.mtp_loss_weight
+        if defaults["mtp_depth"] < 0 or defaults["mtp_loss_weight"] < 0:
+            raise SystemExit("--mtp-depth and --mtp-loss-weight cannot be negative.")
         if requested_architecture == "fct-1.3-moe":
             requested_experts = getattr(args, "num_experts", None)
             defaults["num_experts"] = 4 if requested_experts is None else requested_experts
