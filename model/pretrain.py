@@ -23,7 +23,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Pretrain FCT on raw text with next-byte prediction.")
     parser.add_argument("--data", required=True, help="UTF-8 text corpus.")
     parser.add_argument("--out", default="model/experiments/pretrain")
-    parser.add_argument("--architecture", choices=("fct-2.0", "fct-1.3-moe"), default="fct-2.0")
+    parser.add_argument("--architecture", choices=("fct-1.2", "fct-2.0", "fct-1.3-moe"), default="fct-1.2")
     parser.add_argument("--num-experts", type=int, default=4)
     parser.add_argument("--moe-top-k", type=int, default=2)
     parser.add_argument("--block-size", type=int, default=512)
