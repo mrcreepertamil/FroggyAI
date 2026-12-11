@@ -1,21 +1,21 @@
-# FCT 2.0 — Froggy Conversation Transformer
+# FCT 1.2 — Froggy Conversation Transformer
 
-**FCT 2.0.0** introduces a decoder-only causal Transformer architecture. It remains an original PyTorch model initialized from random weights; it does not load GPT, LLaMA, BERT, or other pretrained model weights and does not call an external AI model API.
+**FCT 1.2.0** introduces a decoder-only causal Transformer architecture. It remains an original PyTorch model initialized from random weights; it does not load GPT, LLaMA, BERT, or other pretrained model weights and does not call an external AI model API.
 
-> **Important:** FCT 2.0 is an architecture and training-pipeline upgrade, not a claim that the model is already a capable general-purpose assistant. It needs a much larger, carefully reviewed dataset and substantial training/evaluation before its responses become reliable.
+> **Important:** FCT 1.2 is an architecture and training-pipeline upgrade, not a claim that the model is already a capable general-purpose assistant. It needs a much larger, carefully reviewed dataset and substantial training/evaluation before its responses become reliable.
 
-## What changed in 2.0
+## What changed in 1.2
 
 - Replaced the encoder-decoder stack with a standard decoder-only causal Transformer.
 - Increased the default context window from 128 to **512 UTF-8 bytes**.
 - Kept the existing 256-ID UTF-8 byte tokenizer so the data pipeline remains usable.
-- Retained FCT 1.0 model loading through a legacy compatibility class. Old weights are not silently converted into v2 weights.
-- Updated scratch and conversational training defaults to FCT 2.0.
+- Retained FCT 1.0 model loading through a legacy compatibility class. Old weights are not silently converted into 1.2 weights.
+- Updated scratch and conversational training defaults to FCT 1.2.
 - Preserved response-only supervised loss for prompt/response training.
 
 ## Architecture
 
-| Setting | FCT 2.0 default |
+| Setting | FCT 1.2 default |
 |---|---:|
 | Architecture | Decoder-only causal Transformer |
 | Vocabulary | 256 UTF-8 byte IDs |
@@ -68,15 +68,17 @@ Use original or appropriately licensed data. Do not include private conversation
 
 ## FCT 1.3 experimental sparse-MoE mode
 
-FCT 1.3 is an optional experiment built on the existing FCT 2.0 decoder-only
+FCT 1.3 is an optional experiment built on the existing FCT 1.2 decoder-only
 Transformer. It adds top-k sparse Mixture-of-Experts routing, SwiGLU expert
 feed-forward networks, RMSNorm on the final hidden state, and a routing
 load-balancing auxiliary loss. This is an independent adaptation of the MoE
 idea, not a reproduction of DeepSeekMoE and not a use of DeepSeek weights.
 
-Source-code references: [DeepSeek-V3](https://github.com/deepseek-ai/DeepSeek-V3)
-and [DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1). Review each
-repository's licence before reusing code. Model weights may have separate terms.
+Source-code reference: [DeepSeek-V3](https://github.com/deepseek-ai/DeepSeek-V3).
+Its code is MIT-licensed, while model assets have separate terms. FCT uses
+independently written, small-scale adaptations of selected ideas (sparse MoE
+and multi-token prediction); it does not include DeepSeek source files or weights.
+If source code is copied in a future change, retain its MIT copyright and licence notice.
 
 ### Train an FCT 1.3 candidate
 
@@ -93,18 +95,20 @@ python model/train_chat.py \
   --device auto
 ```
 
-The default trainer remains FCT 2.0 when no architecture is specified.
-Fine-tuning preserves the checkpoint's saved architecture; FCT 2.0 and legacy
+The default trainer remains FCT 1.2 when no architecture is specified. The old
+CLI spelling `fct-2.0` is accepted as a compatibility alias for FCT 1.2; it does
+not identify a separate model release.
+Fine-tuning preserves the checkpoint's saved architecture; FCT 1.2 and legacy
 weights are not silently converted into FCT 1.3. The candidate checkpoint records model version `1.3.1` and its top-k/SwiGLU
 architecture identifier. The default top-k value is 2.
 
 Training also supports gradient accumulation, linear warmup, cosine learning-rate decay, and AdamW weight decay. These improve training control, not guaranteed answer quality. This is experimental, not a demonstrated quality improvement. Compare it with
-FCT 2.0 using the same reviewed data, held-out test set, training budget, and
+FCT 1.2 using the same reviewed data, held-out test set, training budget, and
 generation settings. Inspect generated answers before considering deployment.
 
 ## FCT 1.0 checkpoint compatibility
 
-The inference service and local generator automatically detect FCT 1.0 encoder-decoder checkpoints and load them with the legacy model class. They also load FCT 2.0 decoder-only checkpoints. FCT 1.0 weights cannot be directly fine-tuned into the different v2 architecture; use a fresh v2 training run for the new model. To continue training an old checkpoint, the trainer preserves its legacy architecture.
+The inference service and local generator automatically detect FCT 1.0 encoder-decoder checkpoints and load them with the legacy model class. They also load FCT 1.2 decoder-only checkpoints. FCT 1.0 weights cannot be directly fine-tuned into the different 1.2 architecture; use a fresh 1.2 training run for the new model. To continue training an old checkpoint, the trainer preserves its legacy architecture.
 
 ## Training and deployment
 
