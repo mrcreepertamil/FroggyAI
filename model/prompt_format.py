@@ -1,0 +1,40 @@
+"""Shared conversation prompt formatting for FCT training and inference."""
+from __future__ import annotations
+
+
+def format_history_prompt(history: list[tuple[str, str]]) -> str:
+    """Format prior turns exactly as the supervised trainer expects."""
+    parts = []
+    for role, content in history:
+        label = "User" if role == "user" else "FCT"
+        parts.append(f"{label}: {content}\n")
+    return "".join(parts) + "FCT:"
+
+
+def build_inference_prompt(messages, block_size: int, system_budget: int = 96) -> bytes:
+    """Build a bounded byte prompt while retaining recent user/assistant turns."""
+    if block_size < 8:
+        raise ValueError("block_size must be at least 8")
+    context_budget = block_size - 1
+    system_text = "\n".join(
+        message.content.strip()
+        for message in messages
+        if message.role == "system" and message.content.strip()
+    )
+    system_bytes = system_text.encode("utf-8")[-max(0, system_budget):] if system_budget else b""
+    prefix = (b"System: " + system_bytes + b"\n") if system_bytes else b""
+
+    history = [
+        (message.role, message.content.strip())
+        for message in messages
+        if message.role in ("user", "assistant") and message.content.strip()
+    ]
+    conversation = format_history_prompt(history).encode("utf-8")
+    suffix = b"FCT:"
+    available = max(1, context_budget - len(prefix) - len(suffix))
+    if len(conversation) > available:
+        conversation = conversation[-available:]
+    prompt = prefix + conversation + suffix
+    if len(prompt) > context_budget:
+        prompt = prompt[-context_budget:]
+    return prompt
