@@ -39,7 +39,7 @@ Set a private service token, then start the separate service from the repository
 root:
 
 ```bash
-export DEEPSEEK_API_TOKEN="choose-a-long-private-token"
+export DEEPSEEK_SERVICE_TOKEN="choose-a-long-private-token"
 uvicorn serve:app --app-dir model/deepseek --host 0.0.0.0 --port 8000
 ```
 
@@ -49,7 +49,7 @@ environment variables when needed:
 | Variable | Default | Purpose |
 |---|---|---|
 | `DEEPSEEK_MODEL_ID` | `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` | Hugging Face model ID |
-| `DEEPSEEK_API_TOKEN` | none | Required Bearer token |
+| `DEEPSEEK_SERVICE_TOKEN` | none | Required Bearer token |
 | `DEEPSEEK_DEVICE_MAP` | `auto` | Transformers device placement |
 | `DEEPSEEK_MAX_INPUT_TOKENS` | `4096` | Maximum prompt tokens |
 
