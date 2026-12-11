@@ -9,8 +9,9 @@ def train_tokenizer(corpus_path: str, output_path: str, vocab_size: int = 16000)
     source = Path(corpus_path)
     if not source.is_file():
         raise FileNotFoundError(source)
-    if vocab_size < len(SPECIAL_TOKENS) + 10:
-        raise ValueError("vocab_size is too small for the special tokens and BPE merges")
+    minimum_vocab = len(SPECIAL_TOKENS) + 256
+    if vocab_size < minimum_vocab:
+        raise ValueError(f"vocab_size must be at least {minimum_vocab} for all byte values and special tokens")
     tokenizer = Tokenizer(models.BPE(unk_token="<|unk|>"))
     tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tokenizer.decoder = decoders.ByteLevel()
