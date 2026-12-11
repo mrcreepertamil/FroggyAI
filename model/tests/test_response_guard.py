@@ -13,6 +13,12 @@ class ResponseGuardTests(unittest.TestCase):
             "CTttamerotfun abanan koulanes modexonet rocodated pn tetapon"
         ))
 
+    def test_rejects_the_recent_froggyai_gibberish_sample(self):
+        self.assertFalse(is_readable_response(
+            "A tin! te!harat inel wong n FT uthimoreadeero!llolen texanousde.. "
+            "in oulefotorinrtanen tedets puteses Twutenibo tedmawas"
+        ))
+
     def test_accepts_normal_sentence(self):
         self.assertTrue(is_readable_response("Hello! How can I help you today?"))
 
