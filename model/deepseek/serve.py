@@ -1,7 +1,7 @@
 """Self-hosted DeepSeek-R1-Distill-Qwen-1.5B chat service.
 
 Run from the repository root:
-    DEEPSEEK_API_TOKEN="..." uvicorn serve:app --app-dir model/deepseek --host 0.0.0.0 --port 8000
+    DEEPSEEK_SERVICE_TOKEN="..." uvicorn serve:app --app-dir model/deepseek --host 0.0.0.0 --port 8000
 
 The model weights are downloaded from Hugging Face on first startup and cached
 outside the repository. This service is separate from the existing FCT server.
@@ -22,7 +22,7 @@ MODEL_ID = os.getenv(
     "DEEPSEEK_MODEL_ID",
     "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
 )
-API_TOKEN = os.getenv("DEEPSEEK_API_TOKEN", "")
+API_TOKEN = os.getenv("DEEPSEEK_SERVICE_TOKEN", "")
 DEVICE_MAP = os.getenv("DEEPSEEK_DEVICE_MAP", "auto")
 MAX_INPUT_TOKENS = max(512, int(os.getenv("DEEPSEEK_MAX_INPUT_TOKENS", "4096")))
 MODEL = None
@@ -115,7 +115,7 @@ def generate(
     authorization: str | None = Header(default=None),
 ) -> dict:
     if not API_TOKEN:
-        raise HTTPException(status_code=503, detail="DEEPSEEK_API_TOKEN is not configured.")
+        raise HTTPException(status_code=503, detail="DEEPSEEK_SERVICE_TOKEN is not configured.")
     if authorization != f"Bearer {API_TOKEN}":
         raise HTTPException(status_code=401, detail="Invalid DeepSeek service token.")
 
