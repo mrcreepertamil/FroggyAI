@@ -42,6 +42,36 @@ PYTHONPATH=model python -m unittest discover -s model/tests -v
 
 Passing tests checks software behaviour, not answer quality.
 
+## Run the existing chatbot API
+
+The model already includes a FastAPI chat endpoint in `model/serve.py`.
+After training a compatible checkpoint, start it from the repository root:
+
+```bash
+FCT_API_TOKEN="set-a-private-token" FCT_CHECKPOINT="model/checkpoints/fct-chat.pt" \
+  uvicorn serve:app --app-dir model --host 127.0.0.1 --port 8000
+```
+
+Send the conversation history to `POST /generate` with a Bearer token:
+
+```json
+{
+  "messages": [
+    {"role": "user", "content": "Hi!"},
+    {"role": "assistant", "content": "Hello!"},
+    {"role": "user", "content": "What can you help me with?"}
+  ],
+  "max_new_tokens": 96,
+  "temperature": 0.7,
+  "top_k": 40
+}
+```
+
+The service keeps recent turns within the model's byte context window. FCT 1.2
+uses the existing byte tokenizer; FCT 1.4 has a separate tokenizer and is not
+yet wired into this service. Keep the API token private and do not expose this
+development server directly to the public internet.
+
 ## Train from scratch
 
 Prepare reviewed, varied prompt/response examples in `model/data/conversations.jsonl`:
