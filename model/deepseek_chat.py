@@ -91,7 +91,7 @@ def generate_reply(
 
     generated = bytes(output[0, input_ids.shape[1]:].tolist())
     reply = generated.decode("utf-8", errors="replace")
-    for stop in ("\\nUser:", "\\nFCT:"):
+    for stop in ("\nUser:", "\nFCT:"):
         if stop in reply:
             reply = reply.split(stop, 1)[0]
     return reply.strip()
@@ -112,9 +112,9 @@ def run_chat(args: argparse.Namespace) -> None:
 
     while True:
         try:
-            user_text = input("\\nYou: ").strip()
+            user_text = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\\nGoodbye.")
+            print("\nGoodbye.")
             break
 
         if not user_text:
