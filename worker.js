@@ -38,7 +38,7 @@ function greetingReply(message){
  if(/^(tell me a joke|make me laugh)$/.test(normalized))return "Why did the computer go to the doctor? It had a virus!";
  return null;
 }
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}})}
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"https://froggyai.pages.dev","access-control-allow-methods":"GET, POST, DELETE, OPTIONS","access-control-allow-headers":"Content-Type, X-App-Password","vary":"Origin"}})}
 async function authorized(request,env){
  if(!env.APP_PASSWORD)return {ok:false,response:json({error:"APP_PASSWORD is not configured in Worker secrets yet."},503)};
  const supplied=request.headers.get("x-app-password")||"",enc=new TextEncoder();
@@ -122,4 +122,4 @@ async function api(request,env,url){
  }
  return json({error:"API route not found."},404);
 }
-export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname.startsWith("/api/")){try{return await api(request,env,url)}catch(_e){return json({error:"Something went wrong while processing the request."},500)}}if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405});return new Response(PAGE,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","x-frame-options":"DENY"}})}};
+export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname.startsWith("/api/")){if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"https://froggyai.pages.dev","access-control-allow-methods":"GET, POST, DELETE, OPTIONS","access-control-allow-headers":"Content-Type, X-App-Password","access-control-max-age":"86400","vary":"Origin"}});try{return await api(request,env,url)}catch(_e){return json({error:"Something went wrong while processing the request."},500)}}if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405});return new Response(PAGE,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","x-frame-options":"DENY"}})}};
