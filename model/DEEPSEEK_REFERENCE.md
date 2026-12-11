@@ -13,8 +13,8 @@ The repository includes inference code and conversion utilities. The full-scale 
 1. **Keep training and inference prompts identical.** FCT's multi-turn trainer previously encoded the two characters `\\n` instead of actual newline characters between turns, while inference used real newlines. A shared prompt formatter now keeps the formats aligned.
 2. **Preserve conversation context.** FCT inference previously discarded prior user/assistant turns. It now packs recent turns into its limited byte context instead of sending only the latest user message.
 3. **Treat MoE as a measured experiment.** FCT 1.3's small top-k expert implementation is an educational experiment, not DeepSeekMoE. Router balance, expert utilization, quality, and speed need to be measured before making it the default.
-4. **Prioritize data and evaluation.** FCT's byte tokenizer, small model, and tiny reviewed dataset are major limitations. More training steps alone cannot compensate for missing high-quality, varied data. Keep held-out validation/test conversations and review actual generations.
-5. **Optimize only after profiling.** DeepSeek's inference stack uses hardware-specific optimizations and distributed execution. FCT should adopt simpler improvements only when benchmarks show a benefit on its actual Render hardware.
+4. **Use multi-token prediction as an auxiliary objective.** FCT now has optional future-byte prediction heads. This is a small parallel-head adaptation, not DeepSeek's sequential MTP module.\n5. **Prioritize data and evaluation.** FCT's byte tokenizer, small model, and tiny reviewed dataset are major limitations. More training steps alone cannot compensate for missing high-quality, varied data. Keep held-out validation/test conversations and review actual generations.
+6. **Optimize only after profiling.** DeepSeek's inference stack uses hardware-specific optimizations and distributed execution. FCT should adopt simpler improvements only when benchmarks show a benefit on its actual Render hardware.
 
 ## Not copied or enabled
 
