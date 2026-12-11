@@ -30,7 +30,7 @@ except ImportError:
 CHECKPOINT = Path(os.getenv("FCT_CHECKPOINT", "model/checkpoints/fct-chat.pt"))
 API_TOKEN = os.getenv("FCT_API_TOKEN", "")
 DEVICE_NAME = os.getenv("FCT_DEVICE", "auto")
-CPU_THREADS = max(1, int(os.getenv("FCT_CPU_THREADS", "2")))
+CPU_THREADS = max(1, int(os.getenv("FCT_CPU_THREADS", "1")))
 CPU_QUANTIZATION = os.getenv("FCT_CPU_QUANTIZATION", "0").strip().lower() in {"1", "true", "yes"}
 MODEL: FCT | None = None
 MODEL_VERSION: str | None = None
@@ -50,7 +50,7 @@ class Message(BaseModel):
 
 class GenerateRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=16)
-    max_new_tokens: int = Field(default=64, ge=1, le=256)
+    max_new_tokens: int = Field(default=48, ge=1, le=192)
     temperature: float = Field(default=0.8, gt=0, le=2)
     top_k: int = Field(default=40, ge=0, le=256)
 
