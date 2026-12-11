@@ -1,4 +1,4 @@
-(()=>{const $=s=>document.querySelector(s);let key=sessionStorage.getItem("froggy_access")||"",history=[];const headers=()=>({"Content-Type":"application/json","X-App-Password":key});async function api(path,opt){const r=await fetch(path,Object.assign({headers:headers()},opt||{}));const d=await r.json().catch(()=>({error:"Unexpected response"}));if(!r.ok)throw Error(d.error||"Request failed");return d}
+(()=>{const $=s=>document.querySelector(s);const API_BASE="https://froggyai.pratheepraj263.workers.dev";let key=sessionStorage.getItem("froggy_access")||"",history=[];const headers=()=>({"Content-Type":"application/json","X-App-Password":key});async function api(path,opt){const target=path.startsWith("/api/")?API_BASE+path:path;const r=await fetch(target,Object.assign({headers:headers()},opt||{}));const d=await r.json().catch(()=>({error:"Unexpected response"}));if(!r.ok)throw Error(d.error||"Request failed");return d}
 function add(role,text){const n=document.createElement("div");n.className="message "+role;n.textContent=text;$("#messages").append(n);n.scrollIntoView({behavior:"smooth",block:"nearest"});return n}
 
 function renderMarkdown(target,source){
