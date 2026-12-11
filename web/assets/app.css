@@ -92,3 +92,52 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .file-button:
 .light-mode .message.assistant{background:#fff;color:#183023;border-color:#c7d9cb}
 .light-mode .message.user{background:#d2edda;color:#173b25}
 .light-mode .tool-btn{background:#fff;color:#245337;border-color:#bfd4c4}
+
+
+/* Mobile-first chat navigation and safe-area handling */
+.mobile-menu-btn{display:none;align-items:center;justify-content:center;width:42px;height:40px;flex:0 0 42px;border:1px solid #45634f;border-radius:10px;background:#1b3023;color:#dff3e5;font-size:19px;cursor:pointer}
+.sidebar-backdrop{display:none}
+@media(max-width:700px){
+ html,body{min-height:100%;overscroll-behavior-y:contain}
+ body{min-height:100dvh}
+ .shell{width:100%;min-height:100dvh;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+ header{height:58px;flex:0 0 58px;padding:0 5px}
+ .brand{font-size:19px}
+ .frog{font-size:23px}
+ .tag{font-size:8px;letter-spacing:1px;padding:6px 8px}
+ .chat{position:relative;min-height:calc(100dvh - 74px);height:calc(100dvh - 74px);overflow:hidden;border-radius:13px}
+ .chat-sidebar{position:absolute;z-index:30;inset:0 auto 0 0;width:min(82vw,300px);max-width:300px;height:100%;flex:0 0 auto;padding:14px;background:#101b15;border-right:1px solid #355342;box-shadow:12px 0 32px #0008;transform:translateX(-105%);transition:transform .2s ease}
+ body.sidebar-open .chat-sidebar{transform:translateX(0)}
+ .sidebar-backdrop{display:block;position:absolute;z-index:25;inset:0;background:#0009;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+ body.sidebar-open .sidebar-backdrop{opacity:1;visibility:visible}
+ .chat-main{height:100%;min-height:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+ .chat-topbar{flex:0 0 auto;min-height:44px;padding-bottom:8px}
+ .mobile-menu-btn{display:inline-flex}
+ .chat-topbar .chat-label{margin-right:auto}
+ .tool-actions{display:flex;gap:6px}
+ .tool-btn{min-height:38px;padding:7px 9px;font-size:11px}
+ .chat-main .messages{min-height:0;padding:14px 0 18px;gap:11px;overscroll-behavior:contain}
+ .message{max-width:94%;padding:11px 13px;font-size:14px;line-height:1.55}
+ .chat-main .file-note{font-size:10px;padding:0 4px 6px}
+ .chat-main .composer{position:sticky;bottom:0;z-index:5;gap:6px;padding:7px;border-radius:14px;margin-bottom:0}
+ .composer textarea{font-size:16px;min-height:42px;max-height:35dvh;padding:10px 6px}
+ .file-button{min-width:38px;height:40px;padding:0 8px;font-size:12px}
+ .send{width:42px;height:42px;flex-basis:42px}
+ .chat-main .panel{padding:13px;margin-top:12px}
+ .memoryhead{align-items:flex-start}
+ .memory-form{flex-direction:column}
+ .memory-form .primary{min-height:42px}
+ .memory{align-items:flex-start}
+ .chat-main .status{font-size:11px;padding:10px 0}
+}
+@media(max-width:380px){
+ .brand{font-size:17px}
+ .tag{font-size:7px;padding:5px 6px}
+ .tool-btn{font-size:10px;padding:6px}
+ .chat-main{padding-left:7px;padding-right:7px}
+ .chat-topbar{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ .chat-sidebar,.sidebar-backdrop{transition:none}
+}
+.light-mode .mobile-menu-btn{background:#fff;color:#245337;border-color:#bfd4c4}
